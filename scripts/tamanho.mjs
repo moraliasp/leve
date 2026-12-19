@@ -20,7 +20,8 @@ export const ORCAMENTO = {
   // JS + CSS de dist/index.html; medido 309.975 / 101.673. A base do documento em tokens (#50) tirou
   // 21.789 bytes (691 em gzip) e o limite caiu o mesmo tanto: medido 288.186 / 100.982.
   abertura: 297_200,
-  aberturaGzip: 103_800,
+  // dompurify 3.4.17 -> 3.5.1 (GHSA-hrxw-jjj6-2g2j) pôs ~0,7 kB em gzip na abertura: medido 296.123 / 104.031.
+  aberturaGzip: 104_500,
   maior: 692_000, // maior arquivo (chunk-*.js do Mermaid); medido 629.043
 };
 

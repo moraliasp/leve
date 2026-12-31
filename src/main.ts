@@ -12,6 +12,7 @@ import { hasFrontMatter, loadYaml } from "./yaml";
 import { applyRemotePolicy } from "./remote-ui";
 import { applyHiddenPolicy } from "./hidden-ui";
 import { type CommentSink, newCommentSink, stableCommentMarks } from "./hidden";
+import { LoadGate } from "./loading";
 import { buildToc, updateActive, type TocItem } from "./toc";
 import { Finder } from "./find";
 import { keepTabbable, tabKeyTarget } from "./a11y";
@@ -27,7 +28,7 @@ import { FOLDER_KEY, PREF_KEYS, TABS_KEY, TIP_KEY, TOP, isOn, readJson, savedAnc
 import type { FolderPanel } from "./folder-ui";
 import { applyI18n, lang, t, type Key } from "./i18n";
 import { checkForUpdates, maybeDailyCheck, showInOpenDialogs, showUpdateStatus, updateSource, type UpdateUi } from "./updater";
-import { type Tab, canGoBack, canGoForward, commitDoc, cycleTarget, findTab, insertTab, removeTab, restoreSaved, serializeTabs, stepHistory, tabFactory } from "./tabs";
+import { type Tab, canGoBack, canGoForward, commitDoc, cycleTarget, findTab, insertTab, removeTab, restoreSaved, serializeTabs, stepHistory, tabFactory, undoSteps } from "./tabs";
 import { SAMPLE_SESSION_KEY, SESSION_KEY, isSample, sampleOnLaunch, samplePath, sampleText, sampleToReplace } from "./sample";
 import { clipName, clipText, dropClip, inMemory, isClip } from "./clip";
 import type { ClipHost } from "./clip-ui";
@@ -36,7 +37,7 @@ import { reportPainted } from "./bench";
 import { confirmDialog } from "./dialog";
 import { $ } from "./dom";
 import type { EditorHost } from "./editor-ui";
-import { type ExportHost, copyRich, openExport, wireExport } from "./export-ui";
+import { type ExportHost, copyRich } from "./export-ui";
 import type { PrefsHost } from "./prefs-ui";
 import { type RecentHost, askClearRecent, renderRecent } from "./recent-ui";
 import { latestWins } from "./reload";
@@ -92,6 +93,7 @@ const els = {
 
 let current: Doc | null = null;
 let tocItems: TocItem[] = [];
+const gate = new LoadGate<Tab>();
 
 // ---------- abas: cada uma com seu documento, histórico e ponto de leitura ----------
 
@@ -170,7 +172,8 @@ function renderTabs(): void {
 }
 
 function rememberActive(): void {
-  if (!active || !current) return;
+  // Aba ainda carregando: na tela está o documento da anterior, a posição não é dela.
+  if (!active || !current || active.path !== current.path || !settled) return;
   active.anchor = captureAnchor(els.main, els.content);
   if (!inMemory(current.path)) saveScroll(current.path, active.anchor);
 }
@@ -179,6 +182,7 @@ function rememberActive(): void {
 async function activateTab(t: Tab): Promise<void> {
   if (t === active && current?.path === t.path) return;
   rememberActive();
+  if (active) undoSteps(active);
   active = t;
   renderTabs();
   const ok = await loadDoc(t.path, { push: false, anchor: t.anchor ?? undefined });
@@ -269,6 +273,8 @@ type ScrollStore = Record<string, ScrollAnchor | number>;
 
 function saveScroll(path: string, anchor: ScrollAnchor): void {
   const map = readJson<ScrollStore>(SCROLL_KEY, {});
+  // Regravar não muda a ordem da chave: sem apagar antes, o corte tiraria documento recém-usado.
+  delete map[path];
   map[path] = anchor;
   const keys = Object.keys(map);
   if (keys.length > 200) for (const k of keys.slice(0, keys.length - 200)) delete map[k];
@@ -283,6 +289,8 @@ const restoreScroll = savedAnchor;
 type Pending = { hash: string } | { anchor: ScrollAnchor };
 let pending: Pending | null = null;
 let lastSetTop = -1;
+/** Falso entre trocar o conteúdo e posicionar: a rolagem do meio não é ponto de leitura de ninguém. */
+let settled = true;
 
 /** Aplica a rolagem pedida; chamada de novo a cada render assíncrono até o leitor rolar. */
 function applyPending(): void {
@@ -339,6 +347,8 @@ const narrowMq = window.matchMedia("(max-width: 719px)");
 function syncTocAria(): void {
   const open = narrowMq.matches ? document.body.classList.contains("toc-peek") : !document.body.classList.contains("toc-hidden");
   $("btn-toc").setAttribute("aria-expanded", String(open));
+  // Fechado, o sumário não acompanha a rolagem: ao abrir, mostra o título atual.
+  if (open) els.toc.querySelector("a.active")?.scrollIntoView({ block: "nearest" });
 }
 
 function setTocVisible(visible: boolean): void {
@@ -393,6 +403,12 @@ function showEmpty(): void {
   els.remoteBanner.hidden = true;
   els.hiddenBanner.hidden = true;
   els.content.hidden = true;
+  // Solta o documento: escondido, ele seguia inteiro na memória, com a fila de realce rodando.
+  gate.paint();
+  cancelHighlight();
+  finder.clear();
+  tocItems = [];
+  els.content.replaceChildren();
   els.empty.hidden = false;
   els.title.textContent = "";
   els.toc.replaceChildren();
@@ -406,6 +422,8 @@ function showEmpty(): void {
 interface LoadOpts {
   push?: boolean;
   keepScroll?: boolean;
+  /** Recarga do documento na tela: não aposenta navegação em voo (src/loading.ts). */
+  reload?: boolean;
   hash?: string;
   /** Ponto de leitura a restaurar (troca de aba). */
   anchor?: ScrollAnchor;
@@ -540,17 +558,32 @@ function clearChanges(): void {
   showChanges([]);
 }
 
+/** `false` só quando a leitura falhou; carga que ficou velha no caminho para em silêncio (`true`). */
 async function loadDoc(path: string, opts: LoadOpts = {}): Promise<boolean> {
+  const ticket = gate.start(opts.target === "new" ? null : active, opts.reload ? path : null, opts.target === "new");
   let doc: Doc;
   try {
     doc = await readDoc(path);
   } catch (e) {
     flash(String(e), true);
+    // A navegação que falhou pode ter aposentado a carga da aba selecionada: refaz, senão ela fica com o texto da outra.
+    if (active && active.path !== path && active.path !== current?.path && gate.latest(ticket)) void activateTab(active);
     return false;
   }
   // Front matter precisa do `yaml`, que vem sob demanda (src/yaml.ts); o render é síncrono.
   if (hasFrontMatter(doc.content)) await loadYaml();
-  if (opts.target === "new" || !active) {
+  const place = gate.place(ticket, active, current?.path ?? null);
+  if (place === "drop") return true;
+  if (place === "background") {
+    // O leitor já pediu outra coisa: a aba abre sem tomar a tela dele.
+    if (!findTab(tabs, doc.path)) {
+      newTab(doc.path);
+      renderTabs();
+      if (!inMemory(doc.path)) addRecent(doc.path);
+    }
+    return true;
+  }
+  if (place === "new" || !active) {
     const open = findTab(tabs, doc.path);
     if (open) {
       if (open !== active) await activateTab(open);
@@ -558,15 +591,23 @@ async function loadDoc(path: string, opts: LoadOpts = {}): Promise<boolean> {
       return true;
     }
     rememberActive();
+    if (active) undoSteps(active);
     active = newTab(doc.path);
     opts = { ...opts, push: false };
   }
   const tab = active;
-  const prevAnchor = current ? captureAnchor(els.main, els.content) : null;
+  const prevAnchor = current && settled ? captureAnchor(els.main, els.content) : null;
   if (current && prevAnchor && current.path !== doc.path && !inMemory(current.path)) saveScroll(current.path, prevAnchor);
   // Exemplo e colado: sem pasta, Recentes, vigia nem ponto de leitura guardado.
   const mem = inMemory(doc.path);
   current = doc;
+  // Já com a aba certa e antes da próxima espera: recarga no meio dela não perde o histórico.
+  commitDoc(tab, doc.path, doc.name, opts.push !== false);
+  // Sair da aba antes de a posição ser aplicada (`settled`) não perde o ponto de leitura.
+  tab.anchor = opts.anchor ?? (opts.keepScroll ? prevAnchor : null);
+  const mark = gate.paint();
+  settled = false;
+  finder.release();
 
   // Marcas de desempenho (DevTools › Performance, ou performance.getEntriesByType("measure")).
   performance.mark("leve:start");
@@ -592,6 +633,7 @@ async function loadDoc(path: string, opts: LoadOpts = {}): Promise<boolean> {
   applyHidden(doc, comments);
   applyRemote(doc);
   await hydrateImages(els.content, doc.dir, IS_TAURI);
+  if (!gate.onScreen(mark)) return true;
   decorateCodeBlocks(els.content);
   const snap = track(snapshots.get(tab), doc.path, keys);
   snapshots.set(tab, snap);
@@ -607,7 +649,6 @@ async function loadDoc(path: string, opts: LoadOpts = {}): Promise<boolean> {
   els.title.title = mem ? doc.name : doc.path;
   setWindowTitle(`${doc.name} — Leve`);
 
-  commitDoc(tab, doc.path, doc.name, opts.push !== false);
   renderTabs();
   folder?.setCurrent(doc.path);
   review?.sync();
@@ -623,10 +664,15 @@ async function loadDoc(path: string, opts: LoadOpts = {}): Promise<boolean> {
   else if (opts.keepScroll && prevAnchor) pending = { anchor: prevAnchor };
   else pending = { anchor: mem ? TOP : restoreScroll(doc.path) };
   applyPending();
+  settled = true;
   performance.measure("leve:layout", "leve:start");
   reportPainted(doc.path);
 
-  if (!els.find.classList.contains("hidden") && els.findInput.value) finder.search(els.findInput.value);
+  if (!els.find.classList.contains("hidden") && els.findInput.value) {
+    // Recarga: mantém o resultado atual e a posição de leitura; documento novo começa do primeiro.
+    if (opts.keepScroll) finder.refresh();
+    else finder.search(els.findInput.value);
+  }
   onImagesSettled(els.content, applyPending);
   void renderMermaid(els.content, theme.isDark()).then(applyPending);
   if (large) cancelHighlight();
@@ -650,12 +696,12 @@ function linkWikilinks(doc: Doc): void {
     const content = els.content;
     void resolveWikilinks(doc.dir, wikiTargets)
       .then((r) => {
-        if (current?.path === doc.path) markWikilinks(content, r);
+        if (current === doc) markWikilinks(content, r);
       })
       .catch((e) => {
         // O erro do Rust pode trazer caminho do sistema: ao leitor, só a mensagem genérica.
         console.warn("wikilinks:", e);
-        if (current?.path === doc.path) flash(t("doc.wikilinksFailed"), true);
+        if (current === doc) flash(t("doc.wikilinksFailed"), true);
       });
   }
 }
@@ -769,7 +815,15 @@ const clipUi = (f: "openClipboard" | "saveClip"): void => void import("./clip-ui
 function go(delta: number): void {
   if (!active) return;
   const path = stepHistory(active, delta);
-  if (path !== null) void loadDoc(path, { push: false });
+  if (path === null) return;
+  const tab = active;
+  const at = tab.histIdx;
+  // Arquivo apagado: a tela continua onde estava, e o histórico volta junto.
+  void loadDoc(path, { push: false }).then((ok) => {
+    if (ok || tab.histIdx !== at) return;
+    undoSteps(tab);
+    updateNavButtons();
+  });
 }
 
 // ---------- ações (menu nativo + botões) ----------
@@ -799,7 +853,7 @@ function closeFind(): void {
  * Recarrega o documento atual mantendo o ponto de leitura, uma de cada vez (`latestWins`): eventos
  * intermediários do watcher caem numa recarga só, que lê o conteúdo mais novo do disco.
  */
-const requestReload = latestWins(() => (current ? loadDoc(current.path, { push: false, keepScroll: true }) : null));
+const requestReload = latestWins(() => (current && active?.path === current.path ? loadDoc(current.path, { push: false, keepScroll: true, reload: true }) : null));
 
 function reloadCurrent(): void {
   if (current) requestReload();
@@ -807,6 +861,9 @@ function reloadCurrent(): void {
 
 /** Abrir no editor e comando `leve` (src/editor-ui.ts, sob demanda). */
 const editorUi = (f: "openInEditor" | "installCli"): void => void import("./editor-ui").then((m) => m[f](ui));
+
+/** Exportar e Copiar como HTML (src/export-sheet.ts, sob demanda). */
+const exportSheet = (mode: "file" | "copy"): void => void import("./export-sheet").then((m) => m.openExport(ui, mode));
 
 const actions: Record<string, () => void> = {
   open: () => void pickAndOpen(),
@@ -819,8 +876,8 @@ const actions: Record<string, () => void> = {
   "open-in-editor": () => editorUi("openInEditor"),
   "install-cli": () => editorUi("installCli"),
   print: () => window.print(),
-  "export-html": () => openExport(ui, "file"),
-  "copy-html": () => openExport(ui, "copy"),
+  "export-html": () => exportSheet("file"),
+  "copy-html": () => exportSheet("copy"),
   "copy-rich": () => copyRich(ui),
   annotate: () => void reviewUi().then((r) => r.annotate()),
   // Sem `await`: a cópia começa no gesto, e sem o módulo carregado não há o que copiar.
@@ -1373,7 +1430,6 @@ async function main(): Promise<void> {
   applyZoom();
   applyReading();
   wire();
-  wireExport(ui);
   if (IS_TAURI) await wireTauri();
   else {
     wireBrowserShortcuts();

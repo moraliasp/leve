@@ -1,21 +1,15 @@
 /**
- * Exportar HTML, Copiar como HTML e Copiar como texto formatado: a sheet `#export` e os efeitos
- * em volta de `export.ts` e `rich.ts`, que vêm sob demanda. Gravar é só pelo diálogo do Rust.
+ * Copiar como texto formatado e o que ele divide com a sheet de exportar (`export-sheet.ts`, sob
+ * demanda). Fica na abertura porque a cópia começa no gesto do leitor, sem esperar um `import()`.
  */
 import { invoke } from "@tauri-apps/api/core";
-import { copyText } from "./code";
 import type { DocStyle } from "./doc-style";
-import { $ } from "./dom";
-import type { ExportResult, ImageEmbed } from "./export";
-import { highlightAll } from "./highlight";
-import { lang, t } from "./i18n";
+import type { ImageEmbed } from "./export";
+import { t } from "./i18n";
 import { isLargeDoc } from "./limits";
-import { renderMath } from "./math";
-import { isOn, setOn } from "./prefs";
-import { joinPath, renderMermaid } from "./render";
-import * as theme from "./theme";
+import { joinPath } from "./render";
 
-interface ExportDoc {
+export interface ExportDoc {
   path: string;
   dir: string;
   name: string;
@@ -30,28 +24,12 @@ export interface ExportHost {
   docStyle(): DocStyle;
 }
 
-/** Sheet `#export` aberta para gravar arquivo ou para copiar; o botão principal decide. */
-let exportMode: "file" | "copy" = "file";
-
-/** Abre a sheet com a opção dos links `.md`. Nada é montado até o leitor confirmar. */
-export function openExport(h: ExportHost, mode: "file" | "copy"): void {
-  if (!h.currentDoc()) {
-    h.flash(t("export.noDoc"), true);
-    return;
-  }
-  exportMode = mode;
-  $("export-title").textContent = t(mode === "copy" ? "export.copyTitle" : "export.title");
-  $("export-ok").textContent = t(mode === "copy" ? "export.copy" : "export.ok");
-  $<HTMLInputElement>("export-md-links").checked = isOn("exportMdLinks");
-  $<HTMLDialogElement>("export").showModal();
-}
-
 /**
  * Imagens locais do documento como data URI. No app, o Rust lê só o que `allow_assets` já liberaria
  * (pasta de documento concedido, caminho relativo, extensão de imagem) e recusa acima de 5 MB sem ler;
  * no navegador, `fetch` no servidor do Vite.
  */
-async function readExportImages(h: ExportHost, dir: string, rels: string[], max: number): Promise<Record<string, ImageEmbed>> {
+export async function readExportImages(h: ExportHost, dir: string, rels: string[], max: number): Promise<Record<string, ImageEmbed>> {
   if (rels.length === 0) return {};
   if (h.tauri) return invoke<Record<string, ImageEmbed>>("export_images", { dir, rels });
   const { blobToDataUri } = await import("./export");
@@ -73,85 +51,8 @@ async function readExportImages(h: ExportHost, dir: string, rels: string[], max:
   return out;
 }
 
-/**
- * Monta o HTML a partir de um clone do documento desenhado: realce completo (fora do modo grande),
- * Mermaid redesenhado no tema claro se a página está no escuro ou ainda não terminou, KaTeX pendente,
- * CSS claro com as fontes usadas e imagens locais embutidas. A página não é tocada.
- */
-async function buildExport(h: ExportHost, doc: ExportDoc): Promise<ExportResult> {
-  const [ex, { exportCss }] = await Promise.all([import("./export"), import("./export-css")]);
-  const root = ex.cloneContent(h.contentEl);
-  if (!isLargeDoc(doc.content)) await highlightAll(root);
-  const unrendered = Array.from(root.querySelectorAll("pre.mermaid")).some((p) => !p.querySelector("svg") && !p.classList.contains("has-error"));
-  if (theme.isDark() || unrendered) await renderMermaid(root, false);
-  await renderMath(root);
-  const [css, images] = await Promise.all([
-    exportCss(root, h.docStyle()),
-    readExportImages(h, doc.dir, ex.localImageRels(root), ex.EXPORT_IMAGE_MAX_BYTES),
-  ]);
-  const mdLinks = isOn("exportMdLinks") ? "html" : "text";
-  return ex.buildExportHtml(root, { fileName: doc.name, lang: lang(), css, mdLinks, images });
-}
-
-function oversizedNotice(n: number): string {
+export function oversizedNotice(n: number): string {
   return n === 0 ? "" : n === 1 ? t("export.oversizedOne") : t("export.oversizedMany", { n });
-}
-
-/** Grava pelo diálogo nativo do Rust (`save_html`): o frontend manda o documento de origem e o HTML, nunca o destino. */
-async function saveExport(h: ExportHost, doc: ExportDoc, pending: Promise<ExportResult>): Promise<void> {
-  try {
-    const { html, oversized } = await pending;
-    let saved: string | null;
-    if (h.tauri) saved = await invoke<string | null>("save_html", { doc: doc.path, html });
-    else {
-      // Modo navegador: download do arquivo, para a prova manual.
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
-      a.download = doc.name.replace(/\.[^.]+$/, "") + ".html";
-      a.click();
-      URL.revokeObjectURL(a.href);
-      saved = a.download;
-    }
-    if (!saved) return;
-    h.flash([t("export.saved", { path: saved }), oversizedNotice(oversized)].filter(Boolean).join(" · "), false, oversized > 0);
-  } catch (e) {
-    h.flash(t("export.failed", { error: String(e) }), true);
-  }
-}
-
-/**
- * Copia o HTML como texto. Chamada dentro do clique do botão da sheet: o WebKit só aceita escrever
- * na área de transferência com um gesto do leitor, e o `ClipboardItem` com promessa segura o gesto
- * enquanto o HTML é montado. Sem `ClipboardItem`, `copyText` (Clipboard API ou `execCommand`).
- */
-async function copyExport(h: ExportHost, pending: Promise<ExportResult>): Promise<void> {
-  try {
-    let copied = false;
-    if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
-      const blob = pending.then((r) => new Blob([r.html], { type: "text/plain" }));
-      // Recusa (permissão negada pelo WebView) cai no caminho de `copyText`.
-      copied = await navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]).then(
-        () => true,
-        () => false,
-      );
-    }
-    if (!copied) await copyText((await pending).html);
-    const { oversized } = await pending;
-    h.flash([t("export.copied"), oversizedNotice(oversized)].filter(Boolean).join(" · "), false, oversized > 0);
-  } catch (e) {
-    h.flash(t("export.failed", { error: String(e) }), true);
-  }
-}
-
-export function wireExport(h: ExportHost): void {
-  $("export-ok").addEventListener("click", () => {
-    setOn("exportMdLinks", $<HTMLInputElement>("export-md-links").checked);
-    const doc = h.currentDoc();
-    if (!doc) return;
-    const pending = buildExport(h, doc);
-    if (exportMode === "copy") void copyExport(h, pending);
-    else void saveExport(h, doc, pending);
-  });
 }
 
 /**

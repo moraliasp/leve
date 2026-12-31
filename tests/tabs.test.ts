@@ -15,6 +15,7 @@ import {
   serializeTabs,
   stepHistory,
   tabFactory,
+  undoSteps,
 } from "../src/tabs";
 
 const name = (p: string) => p.split("/").pop() ?? p;
@@ -128,6 +129,7 @@ describe("histórico", () => {
     expect(stepHistory(t, -1)).toBe("/b.md");
     expect(stepHistory(t, -1)).toBe("/a.md");
     expect([canGoBack(t), canGoForward(t)]).toEqual([false, true]);
+    commitDoc(t, "/a.md", "a.md", false); // o passo chegou à tela
     commitDoc(t, "/d.md", "d.md", true);
     expect(t.hist).toEqual(["/a.md", "/d.md"]);
     expect(t.histIdx).toBe(1);
@@ -264,5 +266,41 @@ describe("savedTabs (prefs) lê pelo mesmo parser", () => {
     localStorage.setItem(TABS_KEY, '{"paths":["/a.md"],"active":0}');
     localStorage.setItem(PREF_KEYS.restoreTabs, "0");
     expect(savedTabs()).toEqual({ paths: [], active: 0 });
+  });
+});
+
+describe("passo do histórico que não chega à tela", () => {
+  const aba = () => {
+    const t = tabFactory()("/x.md", "x.md");
+    commitDoc(t, "/y.md", "y.md", true);
+    return t;
+  };
+
+  it("volta ao documento mostrado, mesmo depois de vários passos", () => {
+    const t = aba();
+    commitDoc(t, "/z.md", "z.md", true);
+    stepHistory(t, -1);
+    stepHistory(t, -1);
+    undoSteps(t);
+    expect(t.hist[t.histIdx]).toBe("/z.md");
+    undoSteps(t);
+    expect(t.histIdx).toBe(2);
+  });
+
+  it("passo concluído não é desfeito", () => {
+    const t = aba();
+    stepHistory(t, -1);
+    commitDoc(t, "/x.md", "x.md", false);
+    undoSteps(t);
+    expect(t.histIdx).toBe(0);
+  });
+
+  it("recarga no meio não conclui o passo, e link no meio parte do documento mostrado", () => {
+    const t = aba();
+    stepHistory(t, -1);
+    commitDoc(t, "/y.md", "y.md", false);
+    commitDoc(t, "/w.md", "w.md", true);
+    expect(t.hist).toEqual(["/x.md", "/y.md", "/w.md"]);
+    expect(t.histIdx).toBe(2);
   });
 });

@@ -88,7 +88,8 @@ fn read_text_file(p: &Path) -> Result<(String, Option<String>), String> {
     decode_text(&bytes)
 }
 
-#[tauri::command]
+// `async`: fora da thread principal. Arquivo grande, em rede ou só no iCloud não congela a janela.
+#[tauri::command(async)]
 pub fn read_markdown(state: State<AppState>, path: String) -> Result<Doc, String> {
     let p = granted(&state, &path)?;
     let (content, warning) = read_text_file(&p)?;

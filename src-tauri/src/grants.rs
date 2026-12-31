@@ -95,15 +95,26 @@ pub fn attach_grants_file(state: &AppState, file: PathBuf) {
 /// Concede leitura a um arquivo existente (forma canônica) e persiste. Último concedido vai ao fim.
 pub fn grant(state: &AppState, path: &Path) -> Result<PathBuf, String> {
     let c = canonical(&path.to_string_lossy())?;
+    grant_all(state, std::slice::from_ref(&c));
+    Ok(c)
+}
+
+/// `grant` de vários caminhos já canônicos, com uma gravação só: nota com centenas de wikilinks
+/// regravava `grants.json` a cada um.
+pub fn grant_all(state: &AppState, paths: &[PathBuf]) {
+    if paths.is_empty() {
+        return;
+    }
     let mut g = state.granted.lock().unwrap();
-    g.retain(|p| p != &c);
-    g.push(c.clone());
+    for c in paths {
+        g.retain(|p| p != c);
+        g.push(c.clone());
+    }
     if g.len() > GRANTS_MAX {
         let excess = g.len() - GRANTS_MAX;
         g.drain(..excess);
     }
     save_grants(state, &g, &state.folders.lock().unwrap());
-    Ok(c)
 }
 
 /// Concede uma pasta inteira para listar (forma canônica, tem de ser pasta) e persiste. Só
@@ -354,7 +365,8 @@ pub async fn paths_exist(
 
 /// Libera no asset protocol, arquivo por arquivo, as imagens que um documento concedido
 /// referencia. Nada de pasta inteira: só o que o `<img>` pede e existe.
-#[tauri::command]
+// `async`: fora da thread principal (docs/decisoes.md, "Uma carga velha não desenha").
+#[tauri::command(async)]
 pub fn allow_assets(
     app: AppHandle,
     state: State<AppState>,
@@ -390,6 +402,25 @@ mod tests {
 
     fn fs_canon(p: &Path) -> PathBuf {
         canonical(&p.to_string_lossy()).unwrap()
+    }
+
+    #[test]
+    fn concede_varios_com_uma_gravacao_e_sem_repetir() {
+        let t = temp("grant-all");
+        let mut docs = Vec::new();
+        for n in ["a.md", "b.md"] {
+            std::fs::write(t.join(n), "# x").unwrap();
+            docs.push(fs_canon(&t.join(n)));
+        }
+        let state = AppState::default();
+        attach_grants_file(&state, t.join("cfg/grants.json"));
+        grant_all(&state, &[docs[0].clone(), docs[1].clone(), docs[0].clone()]);
+        assert_eq!(
+            *state.granted.lock().unwrap(),
+            [docs[1].clone(), docs[0].clone()]
+        );
+        assert_eq!(load_grants(&t.join("cfg/grants.json")).len(), 2);
+        let _ = std::fs::remove_dir_all(&t);
     }
 
     #[test]

@@ -16,6 +16,8 @@ export interface Tab {
   name: string;
   hist: string[];
   histIdx: number;
+  /** Voltar/avançar ainda sem o documento na tela: `histIdx` do que está sendo mostrado. */
+  shownIdx?: number;
   /** Ponto de leitura ao sair da aba; reaplicado ao voltar. */
   anchor: ScrollAnchor | null;
 }
@@ -65,8 +67,15 @@ export const canGoForward = (t: Tab | null): boolean => Boolean(t && t.histIdx <
 export function stepHistory(t: Tab, delta: number): string | null {
   const i = t.histIdx + delta;
   if (i < 0 || i >= t.hist.length) return null;
+  t.shownIdx ??= t.histIdx;
   t.histIdx = i;
   return t.hist[i];
+}
+
+/** O passo não chegou à tela (falhou, ou o leitor foi para outra aba): volta ao documento mostrado. */
+export function undoSteps(t: Tab): void {
+  if (t.shownIdx !== undefined) t.histIdx = t.shownIdx;
+  delete t.shownIdx;
 }
 
 /**
@@ -76,10 +85,13 @@ export function stepHistory(t: Tab, delta: number): string | null {
  */
 export function commitDoc(t: Tab, path: string, name: string, push: boolean): void {
   if (push) {
+    undoSteps(t);
     t.hist.splice(t.histIdx + 1);
     t.hist.push(path);
     t.histIdx = t.hist.length - 1;
   }
+  // Recarga do documento mostrado com um passo em voo não conclui o passo.
+  if (t.hist[t.histIdx] === path) delete t.shownIdx;
   t.path = path;
   t.name = name;
   t.anchor = null;

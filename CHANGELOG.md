@@ -4,6 +4,18 @@ All notable changes to Leve are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Changed
+
+- Reading a file, resolving wikilinks and allowing images no longer run on the main thread, so a large, networked or not-yet-downloaded iCloud file does not freeze the window.
+- Closing the last tab releases the document from memory, diagrams of a document you already left stop rendering, and the folder tree is only redrawn when the folder changed.
+
+### Fixed
+
+- Switching tabs or following two links quickly could show one document inside another tab. The last thing you clicked now always wins.
+- Find works on very large documents with hundreds of thousands of matches (it failed on Windows), highlights the right letters after characters such as "İ", and keeps your reading position when the file reloads.
+- Going back to a deleted file no longer leaves Back and Forward out of step with the document on screen.
+- The reading position of a recently used document is no longer dropped before older ones.
+
 ## [0.6.1] - 2026-11-10
 
 ### Changed

@@ -66,6 +66,7 @@ Visualizador de Markdown em Tauri 2. Frontend vanilla TS em `src/`, Rust em `src
 - Ícones de interface: Lucide (`lucide-static`, ISC), só via `src/icons.ts` (`icon()` para HTML, `installIcons()` preenche `<span data-icon>` e publica `--icon-*` para máscaras CSS). Ícone novo = importar o `.svg?raw` lá. Não usar ícones copiados de outros produtos (sem licença de reuso). Aviso em `THIRD_PARTY_NOTICES.md` e créditos no Sobre.
 - Interface em pt-BR e inglês: todo texto sai de `src/i18n.ts` (`t("chave")`; no HTML, `data-i18n*` + `applyI18n`) ou, no menu nativo e nas mensagens do Rust, de `src-tauri/src/i18n.rs` (`i18n::s()`). Texto novo entra nos dois idiomas. O frontend manda o idioma ao Rust por `set_locale` (reconstrói o menu); trocar o idioma recarrega a página. Testes rodam em pt-BR (`tests/setup.ts`).
 - Ícone: fonte é `design/icon.svg`; regerar com `swift scripts/rasterize-icon.swift design/icon.svg design/icon-1024.png 1024` (AppKit preserva o alfa; `qlmanage` pinta o fundo de branco) e depois `pnpm tauri icon design/icon-1024.png`, apagando `src-tauri/icons/{android,ios}` que ele cria.
+- Imagens da Mac App Store: `design/loja/gerar.mjs` captura o frontend no modo navegador (WebKit) com os documentos de `design/loja/<idioma>/{clima,weather}` e monta header, busca, universal e capturas; medidas e uso em `docs/mac-app-store.md`, "Imagens". Mudou a interface de forma visível: regerar.
 
 ## Testes de ponta a ponta e modo navegador
 

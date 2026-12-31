@@ -28,7 +28,7 @@ import { FOLDER_KEY, PREF_KEYS, TABS_KEY, TIP_KEY, TOP, isOn, readJson, savedAnc
 import type { FolderPanel } from "./folder-ui";
 import { applyI18n, lang, t, type Key } from "./i18n";
 import { checkForUpdates, maybeDailyCheck, showInOpenDialogs, showUpdateStatus, updateSource, type Channel, type UpdateUi } from "./updater";
-import { type Tab, canGoBack, canGoForward, commitDoc, cycleTarget, findTab, insertTab, removeTab, restoreSaved, serializeTabs, stepHistory, tabFactory } from "./tabs";
+import { type Tab, canGoBack, canGoForward, commitDoc, cycleTarget, findTab, insertTab, removeTab, restoreSaved, serializeTabs, stepHistory, tabFactory, undoSteps } from "./tabs";
 import { SAMPLE_SESSION_KEY, SESSION_KEY, isSample, sampleOnLaunch, samplePath, sampleText, sampleToReplace } from "./sample";
 import { clipName, clipText, dropClip, inMemory, isClip } from "./clip";
 import type { ClipHost } from "./clip-ui";
@@ -182,6 +182,7 @@ function rememberActive(): void {
 async function activateTab(t: Tab): Promise<void> {
   if (t === active && current?.path === t.path) return;
   rememberActive();
+  if (active) undoSteps(active);
   active = t;
   renderTabs();
   const ok = await loadDoc(t.path, { push: false, anchor: t.anchor ?? undefined });
@@ -559,18 +560,30 @@ function clearChanges(): void {
 
 /** `false` só quando a leitura falhou; carga que ficou velha no caminho para em silêncio (`true`). */
 async function loadDoc(path: string, opts: LoadOpts = {}): Promise<boolean> {
-  const ticket = gate.start(opts.target === "new" ? null : active, opts.reload ? path : null);
+  const ticket = gate.start(opts.target === "new" ? null : active, opts.reload ? path : null, opts.target === "new");
   let doc: Doc;
   try {
     doc = await readDoc(path);
   } catch (e) {
     flash(String(e), true);
+    // A navegação que falhou pode ter aposentado a carga da aba selecionada: refaz, senão ela fica com o texto da outra.
+    if (active && active.path !== path && active.path !== current?.path && gate.latest(ticket)) void activateTab(active);
     return false;
   }
   // Front matter precisa do `yaml`, que vem sob demanda (src/yaml.ts); o render é síncrono.
   if (hasFrontMatter(doc.content)) await loadYaml();
-  if (!gate.wanted(ticket, active, current?.path ?? null)) return true;
-  if (!ticket.tab || !active) {
+  const place = gate.place(ticket, active, current?.path ?? null);
+  if (place === "drop") return true;
+  if (place === "background") {
+    // O leitor já pediu outra coisa: a aba abre sem tomar a tela dele.
+    if (!findTab(tabs, doc.path)) {
+      newTab(doc.path);
+      renderTabs();
+      if (!inMemory(doc.path)) addRecent(doc.path);
+    }
+    return true;
+  }
+  if (place === "new" || !active) {
     const open = findTab(tabs, doc.path);
     if (open) {
       if (open !== active) await activateTab(open);
@@ -578,6 +591,7 @@ async function loadDoc(path: string, opts: LoadOpts = {}): Promise<boolean> {
       return true;
     }
     rememberActive();
+    if (active) undoSteps(active);
     active = newTab(doc.path);
     opts = { ...opts, push: false };
   }
@@ -589,6 +603,8 @@ async function loadDoc(path: string, opts: LoadOpts = {}): Promise<boolean> {
   current = doc;
   // Já com a aba certa e antes da próxima espera: recarga no meio dela não perde o histórico.
   commitDoc(tab, doc.path, doc.name, opts.push !== false);
+  // Sair da aba antes de a posição ser aplicada (`settled`) não perde o ponto de leitura.
+  tab.anchor = opts.anchor ?? (opts.keepScroll ? prevAnchor : null);
   const mark = gate.paint();
   settled = false;
   finder.release();
@@ -680,12 +696,12 @@ function linkWikilinks(doc: Doc): void {
     const content = els.content;
     void resolveWikilinks(doc.dir, wikiTargets)
       .then((r) => {
-        if (current?.path === doc.path) markWikilinks(content, r);
+        if (current === doc) markWikilinks(content, r);
       })
       .catch((e) => {
         // O erro do Rust pode trazer caminho do sistema: ao leitor, só a mensagem genérica.
         console.warn("wikilinks:", e);
-        if (current?.path === doc.path) flash(t("doc.wikilinksFailed"), true);
+        if (current === doc) flash(t("doc.wikilinksFailed"), true);
       });
   }
 }
@@ -805,7 +821,7 @@ function go(delta: number): void {
   // Arquivo apagado: a tela continua onde estava, e o histórico volta junto.
   void loadDoc(path, { push: false }).then((ok) => {
     if (ok || tab.histIdx !== at) return;
-    tab.histIdx = at - delta;
+    undoSteps(tab);
     updateNavButtons();
   });
 }

@@ -24,11 +24,13 @@ O código da variante está pronto (feature `mas`); por quê, em `docs/decisoes.
 | Criptografia | Só a do sistema; `ITSAppUsesNonExemptEncryption` = `false` no pacote |
 | Privacidade | O app não coleta dados. Conferir com a área responsável antes de declarar |
 | URL da política de privacidade | Obrigatória; **a definir** |
-| URL de suporte | Obrigatória; sugestão: https://github.com/moraliasp/leve/issues |
+| URL de suporte | https://github.com/moraliasp/leve/issues |
 | Imagens | `design/loja/{pt-BR,en}/`; ver "Imagens" abaixo |
-| Preço, países, classificação etária | **A definir** |
+| Textos (pt-BR e inglês) | `design/loja/textos.md`; mudou lá, mude no App Store Connect |
+| Países | 166 dos 175. Fora: China continental (a Apple exige avaliação de segurança e declaração de IA generativa), Rússia, Belarus, Afeganistão, Iraque, Líbia, Mianmar, Venezuela e Iêmen (sanções ou conflito). País novo da loja não entra sozinho |
+| Preço, classificação etária | **A definir** |
 
-Nota sugerida para a revisão: o Leve é um visualizador de Markdown sem login. Para testar, abrir qualquer `.md`; se ele usar imagens da mesma pasta, o app pede acesso a ela.
+A nota para a revisão também está em `design/loja/textos.md`.
 
 ## Imagens
 

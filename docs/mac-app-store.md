@@ -43,4 +43,6 @@ Prontas em `design/loja/pt-BR/` e `design/loja/en/`, PNG sem canal alfa (a loja 
 
 A Apple diz que header e busca aparecem no iOS 27 e no iPadOS 27 em diante; não há confirmação de que a Mac App Store os mostre. O que a loja do Mac usa com certeza são as capturas.
 
+Na ficha: idioma novo precisa ser salvo antes de receber capturas. O ícone não tem campo de envio; vem do build e só aparece depois que ele é ligado à versão, cujo número tem de ser o mesmo do build.
+
 Regerar: `pnpm exec vite --port 1428 --strictPort` num terminal e `PLAYWRIGHT_CORE=<pasta do playwright-core> node design/loja/gerar.mjs [idioma] [filtro]` em outro (precisa do WebKit do Playwright e do `ffmpeg`). As telas são o frontend do Leve com os documentos de exemplo ao lado; a moldura da janela é desenhada pelo script. Regras da loja para os textos: sem preço, URL, prêmio nem menção a outra plataforma.

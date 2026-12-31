@@ -4,17 +4,15 @@ O código da variante está pronto (feature `mas`); por quê, em `docs/decisoes.
 
 ## Uma vez só
 
-1. **Certificados** (portal Apple Developer, *Certificates*): **Apple Distribution** e **Mac Installer Distribution**. Pelo Xcode: *Settings › Accounts › Manage Certificates › +*. Conferir com `security find-identity -v`.
-2. **App ID** `br.com.moralia.leve` (*Identifiers*), explícito, sem capability extra. O App Sandbox não é capability do portal.
-3. **Perfil** (*Profiles › Distribution › Mac App Store Connect*) para esse App ID e o certificado Apple Distribution. Baixar o `.provisionprofile` e guardar fora do repositório.
-4. **App no App Store Connect** (*Apps › + › New App*): macOS, nome, idioma principal, bundle ID `br.com.moralia.leve`, SKU. O nome "Leve" pode já estar em uso na loja; ter uma alternativa.
-5. **Contratos** (*Business*): aceitar o que estiver pendente. App grátis não pede dados bancários.
+1. **Conta no Xcode** (*Settings › Accounts*) no time da Moralia, com um certificado **Apple Development** neste Mac. O `scripts/build-mas.sh` assina pelo Xcode com os certificados de distribuição gerenciados pela Apple (*Distribution Managed*, no portal) e cria ou renova sozinho o App ID e o perfil. Não é preciso criar Apple Distribution nem Mac Installer Distribution à mão.
+2. **App no App Store Connect** (*Apps › + › New App*): macOS, nome, idioma principal, bundle ID `br.com.moralia.leve`, SKU. O nome "Leve" já está em uso na loja (recusado em 31/12/2026): o nome da ficha precisa ser outro; o app instalado continua "Leve".
+3. **Contratos** (*Business*): aceitar o que estiver pendente. App grátis não pede dados bancários.
 
 ## Cada versão
 
 1. Provar no sandbox: `scripts/build-mas.sh --teste` gera um app com identificador próprio, que não toca nos dados do Leve instalado. Conferir: abrir `.md` com imagem ao lado (o app pede a pasta), reabrir e ver abas e Recentes, recarga ao salvar, link para outro `.md`, imprimir, exportar HTML, abrir no editor.
-2. Gerar o pacote: `PERFIL=<caminho do .provisionprofile> scripts/build-mas.sh`. Sai um `.pkg` universal assinado, com número de build pela data (a loja recusa repetido).
-3. Enviar o `.pkg` pelo **Transporter** e esperar o processamento no App Store Connect.
+2. Gerar o pacote: `scripts/build-mas.sh`. Sai um `.pkg` universal assinado, com número de build pela data (a loja recusa repetido). Não envia nada.
+3. Enviar ao App Store Connect: `scripts/build-mas.sh --enviar` (recompila e envia) ou o `.pkg` do passo 2 pelo **Transporter**. O build vai para o TestFlight, não para a revisão.
 4. Testar pelo **TestFlight** antes de mandar à revisão: é o único jeito de rodar o app com a assinatura da loja.
 5. Preencher a ficha, escolher o build e *Submit for Review*.
 

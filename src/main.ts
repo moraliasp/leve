@@ -37,7 +37,7 @@ import { reportPainted } from "./bench";
 import { confirmDialog } from "./dialog";
 import { $ } from "./dom";
 import type { EditorHost } from "./editor-ui";
-import { type ExportHost, copyRich, openExport, wireExport } from "./export-ui";
+import { type ExportHost, copyRich } from "./export-ui";
 import type { PrefsHost } from "./prefs-ui";
 import { type RecentHost, askClearRecent, renderRecent } from "./recent-ui";
 import { latestWins } from "./reload";
@@ -846,6 +846,9 @@ function reloadCurrent(): void {
 /** Abrir no editor e comando `leve` (src/editor-ui.ts, sob demanda). */
 const editorUi = (f: "openInEditor" | "installCli"): void => void import("./editor-ui").then((m) => m[f](ui));
 
+/** Exportar e Copiar como HTML (src/export-sheet.ts, sob demanda). */
+const exportSheet = (mode: "file" | "copy"): void => void import("./export-sheet").then((m) => m.openExport(ui, mode));
+
 const actions: Record<string, () => void> = {
   open: () => void pickAndOpen(),
   "open-clipboard": () => clipUi("openClipboard"),
@@ -857,8 +860,8 @@ const actions: Record<string, () => void> = {
   "open-in-editor": () => editorUi("openInEditor"),
   "install-cli": () => editorUi("installCli"),
   print: () => window.print(),
-  "export-html": () => openExport(ui, "file"),
-  "copy-html": () => openExport(ui, "copy"),
+  "export-html": () => exportSheet("file"),
+  "copy-html": () => exportSheet("copy"),
   "copy-rich": () => copyRich(ui),
   annotate: () => void reviewUi().then((r) => r.annotate()),
   // Sem `await`: a cópia começa no gesto, e sem o módulo carregado não há o que copiar.
@@ -1411,7 +1414,6 @@ async function main(): Promise<void> {
   applyZoom();
   applyReading();
   wire();
-  wireExport(ui);
   if (IS_TAURI) await wireTauri();
   else {
     wireBrowserShortcuts();

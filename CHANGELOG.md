@@ -8,6 +8,7 @@ All notable changes to Leve are documented here. The format follows [Keep a Chan
 
 - Reading a file, resolving wikilinks and allowing images no longer run on the main thread, so a large, networked or not-yet-downloaded iCloud file does not freeze the window.
 - Closing the last tab releases the document from memory, diagrams of a document you already left stop rendering, and the folder tree is only redrawn when the folder changed.
+- Dependency security updates: es-toolkit (via Mermaid) and, on Linux, zbus and zvariant.
 
 ### Fixed
 

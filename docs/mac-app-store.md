@@ -35,9 +35,11 @@ A nota para a revisão também está em `design/loja/textos.md`.
 
 ## Respostas dos questionários
 
+Declaradas no App Store Connect em 31/12/2026. Mudou o app, reveja aqui e lá.
+
 **App Privacy** (*Do you or your third-party partners collect data from this app?*): **No**. Para a Apple, coletar é tirar o dado do aparelho e poder guardá-lo. O Leve não tem telemetria nem servidor; o que ele guarda fica no Mac. Imagem remota só carrega a pedido do leitor, direto do site dela, e a versão da loja não consulta atualização.
 
-**Age Ratings** (sete etapas): resposta "não" ou "nenhum" em todas.
+**Age Ratings** (sete etapas): resposta "não" ou "nenhum" em todas. Resultado calculado pela Apple: 4+ (Livre no Brasil).
 
 | Pergunta | Resposta | Motivo |
 | --- | --- | --- |

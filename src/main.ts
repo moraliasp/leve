@@ -1448,6 +1448,7 @@ async function main(): Promise<void> {
   $("prefs-auto-update-row").hidden = source === "flatpak";
   // Na Mac App Store a loja cuida de tudo: sem nenhum controle de atualização.
   for (const id of ["prefs-updates", "about-update", "prefs-cli"]) $(id).hidden = source === "store";
+  if (source === "store") $("about-privacy").textContent = t("app.privacyStore");
   if (source === "app") {
     maybeDailyCheck(updateUi, appInfo.version);
     window.setInterval(() => maybeDailyCheck(updateUi, appInfo.version), 60 * 60 * 1000);

@@ -122,7 +122,7 @@ pub fn grant_all(state: &AppState, paths: &[PathBuf]) {
 }
 
 /// Concede uma pasta inteira para listar (forma canônica, tem de ser pasta) e persiste. Só
-/// `pick_folder` chama: o diálogo no Rust é a única origem de concessão de pasta.
+/// `pick_folder` e `ask_folder_access` (Mac App Store) chamam: o diálogo no Rust é a única origem.
 pub fn grant_folder(state: &AppState, path: &Path) -> Result<PathBuf, String> {
     let c = canonical(&path.to_string_lossy())?;
     if !c.is_dir() {

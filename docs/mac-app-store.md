@@ -27,7 +27,7 @@ O código da variante está pronto (feature `mas`); por quê, em `docs/decisoes.
 | URL de suporte | https://github.com/moraliasp/leve/issues |
 | Imagens | `design/loja/{pt-BR,en}/`; ver "Imagens" abaixo |
 | Textos (pt-BR e inglês) | `design/loja/textos.md`; mudou lá, mude no App Store Connect |
-| Países | 166 dos 175. Fora: China continental (a Apple exige avaliação de segurança e declaração de IA generativa), Rússia, Belarus, Afeganistão, Iraque, Líbia, Mianmar, Venezuela e Iêmen (sanções ou conflito). País novo da loja não entra sozinho |
+| Países | 139 dos 175. Fora: os 27 da União Europeia (exigem declarar se a Moralia é "trader" pelo DSA; decidir com o jurídico antes de incluir), China continental (a Apple exige avaliação de segurança e declaração de IA generativa), Rússia, Belarus, Afeganistão, Iraque, Líbia, Mianmar, Venezuela e Iêmen (sanções ou conflito). País novo da loja não entra sozinho |
 | Preço | Gratuito |
 | Classificação etária | Tudo "não"; ver "Respostas dos questionários" |
 

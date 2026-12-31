@@ -1,8 +1,9 @@
 import { findAnnouncement } from "./a11y";
+import { foldCase } from "./fold";
 
 /* Busca no documento com a CSS Custom Highlight API (WebKit 17.2+, Chromium 105+). */
 
-type HighlightCtor = new (...ranges: Range[]) => unknown;
+type HighlightCtor = new (...ranges: Range[]) => { add(range: Range): unknown };
 const highlights: Map<string, unknown> | undefined = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;
 const HighlightClass = (globalThis as unknown as { Highlight?: HighlightCtor }).Highlight;
 
@@ -44,12 +45,13 @@ export class Finder {
    * os nós de texto). Mantém o resultado atual e não rola: o leitor pode estar rolando agora.
    */
   refresh(): void {
-    if (!this.query || this.idx < 0) return;
-    const keep = this.idx;
-    this.ranges = [];
+    if (!this.query) return;
+    const keep = Math.max(this.idx, 0);
+    this.release();
     this.collect();
     if (this.ranges.length === 0) {
-      this.clear();
+      this.idx = -1;
+      this.countEl.textContent = "0";
       return;
     }
     this.idx = Math.min(keep, this.ranges.length - 1);
@@ -57,8 +59,18 @@ export class Finder {
     this.countEl.textContent = `${this.idx + 1}/${this.ranges.length}`;
   }
 
+  /**
+   * Solta os trechos e guarda a busca, antes de o documento ser trocado: cada `Range` vivo é
+   * ajustado a cada nó removido, e segura o DOM antigo na memória.
+   */
+  release(): void {
+    highlights?.delete("find");
+    highlights?.delete("find-current");
+    this.ranges = [];
+  }
+
   private collect(): void {
-    const q = this.query.toLowerCase();
+    const q = foldCase(this.query);
     if (!q) return;
     const walker = document.createTreeWalker(this.root, NodeFilter.SHOW_TEXT, {
       acceptNode: (n) => {
@@ -68,7 +80,7 @@ export class Finder {
       },
     });
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const text = (node.textContent ?? "").toLowerCase();
+      const text = foldCase(node.textContent ?? "");
       let from = 0;
       for (;;) {
         const i = text.indexOf(q, from);
@@ -80,7 +92,12 @@ export class Finder {
         from = i + q.length;
       }
     }
-    if (highlights && HighlightClass) highlights.set("find", new HighlightClass(...this.ranges));
+    if (highlights && HighlightClass) {
+      // Um a um: espalhar em argumentos estoura o limite do motor com dezenas de milhares de achados.
+      const all = new HighlightClass();
+      for (const r of this.ranges) all.add(r);
+      highlights.set("find", all);
+    }
   }
 
   next(): void {
@@ -103,9 +120,7 @@ export class Finder {
   }
 
   clear(): void {
-    highlights?.delete("find");
-    highlights?.delete("find-current");
-    this.ranges = [];
+    this.release();
     this.idx = -1;
     this.query = "";
     this.countEl.textContent = "";

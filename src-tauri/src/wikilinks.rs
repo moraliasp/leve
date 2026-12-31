@@ -7,14 +7,15 @@ use tauri::State;
 
 use crate::{
     AppState, folder,
-    grants::{canonical, grant, granted_dir, granted_folder, relative_only},
+    grants::{canonical, grant_all, granted_dir, granted_folder, relative_only},
     is_markdown,
 };
 
 /// Resolve wikilinks `[[nota]]`: tenta `nota.md` na pasta do documento; se não achar e houver
 /// pasta raiz aberta, busca pelo nome do arquivo nos Markdown dela (como o Obsidian). `None` = não
 /// existe.
-#[tauri::command]
+// `async`: fora da thread principal (docs/decisoes.md, "Uma carga velha não desenha").
+#[tauri::command(async)]
 pub fn resolve_wikilinks(
     state: State<AppState>,
     dir: String,
@@ -29,15 +30,18 @@ pub fn resolve_wikilinks(
         .filter(|r| dir.starts_with(r));
     // Listada uma vez por chamada, e só se algum alvo não estiver na pasta do documento.
     let mut listing = None;
-    Ok(targets
+    let mut fresh = Vec::new();
+    let out = targets
         .into_iter()
         .map(|t| {
             let found = resolve_wikilink(&dir, root.as_deref(), &mut listing, &t)
-                .and_then(|f| grant(&state, Path::new(&f)).ok())
-                .map(|c| c.to_string_lossy().into_owned());
-            (t, found)
+                .and_then(|f| canonical(&f).ok());
+            fresh.extend(found.clone());
+            (t, found.map(|c| c.to_string_lossy().into_owned()))
         })
-        .collect())
+        .collect();
+    grant_all(&state, &fresh);
+    Ok(out)
 }
 
 fn canonical_string(p: &Path) -> Option<String> {

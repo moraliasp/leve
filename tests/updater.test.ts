@@ -4,16 +4,21 @@ import { showInOpenDialogs, showUpdateStatus, updateSource } from "../src/update
 
 describe("updateSource", () => {
   it("no app instalado normalmente, o próprio app atualiza", () => {
-    expect(updateSource(true, false)).toBe("app");
+    expect(updateSource(true, "app")).toBe("app");
   });
 
   it("no Flatpak, quem atualiza é o Flatpak, nunca o atualizador do app", () => {
-    expect(updateSource(true, true)).toBe("flatpak");
+    expect(updateSource(true, "flatpak")).toBe("flatpak");
+  });
+
+  it("na Mac App Store, a loja atualiza e a interface não oferece nada", () => {
+    expect(updateSource(true, "store")).toBe("store");
+    expect(main).toContain('for (const id of ["prefs-updates", "about-update", "prefs-cli"]) $(id).hidden = source === "store";');
   });
 
   it("no modo navegador não há atualização", () => {
-    expect(updateSource(false, false)).toBe("none");
-    expect(updateSource(false, true)).toBe("none");
+    expect(updateSource(false, "app")).toBe("none");
+    expect(updateSource(false, "flatpak")).toBe("none");
   });
 });
 

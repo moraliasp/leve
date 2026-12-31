@@ -27,7 +27,7 @@ import { SCROLL_KEY, addRecent, folderEntry, isFolderEntry, readRecent } from ".
 import { FOLDER_KEY, PREF_KEYS, TABS_KEY, TIP_KEY, TOP, isOn, readJson, savedAnchor, savedFolderRoot, savedTabs, setOn } from "./prefs";
 import type { FolderPanel } from "./folder-ui";
 import { applyI18n, lang, t, type Key } from "./i18n";
-import { checkForUpdates, maybeDailyCheck, showInOpenDialogs, showUpdateStatus, updateSource, type UpdateUi } from "./updater";
+import { checkForUpdates, maybeDailyCheck, showInOpenDialogs, showUpdateStatus, updateSource, type Channel, type UpdateUi } from "./updater";
 import { type Tab, canGoBack, canGoForward, commitDoc, cycleTarget, findTab, insertTab, removeTab, restoreSaved, serializeTabs, stepHistory, tabFactory, undoSteps } from "./tabs";
 import { SAMPLE_SESSION_KEY, SESSION_KEY, isSample, sampleOnLaunch, samplePath, sampleText, sampleToReplace } from "./sample";
 import { clipName, clipText, dropClip, inMemory, isClip } from "./clip";
@@ -981,12 +981,11 @@ interface AppInfo {
   name: string;
   version: string;
   repo: string;
-  /** Instalado pelo Flatpak: atualização pelo `flatpak update`, sem o atualizador do app. */
-  flatpak: boolean;
+  channel: Channel;
 }
 
 const REPO_URL = "https://github.com/moraliasp/leve";
-let appInfo: AppInfo = { name: "Leve", version: "dev", repo: REPO_URL, flatpak: false };
+let appInfo: AppInfo = { name: "Leve", version: "dev", repo: REPO_URL, channel: "app" };
 
 /** Versão e repositório vêm do Rust (Cargo.toml); no navegador fica "dev". */
 async function loadAppInfo(): Promise<void> {
@@ -1007,7 +1006,7 @@ function updateNotice(msg: string, isError = false, sticky = isError): void {
 const updateUi: UpdateUi = { flash: updateNotice, confirm: confirmDialog };
 
 function checkUpdatesNow(): void {
-  const source = updateSource(IS_TAURI, appInfo.flatpak);
+  const source = updateSource(IS_TAURI, appInfo.channel);
   if (source === "none") {
     updateNotice(t("update.browser"), true);
     return;
@@ -1105,7 +1104,7 @@ const ui: RecentHost & EditorHost & ExportHost & PrefsHost = {
   },
   saveTabs,
   dailyCheck: () => {
-    if (updateSource(IS_TAURI, appInfo.flatpak) === "app") maybeDailyCheck(updateUi, appInfo.version);
+    if (updateSource(IS_TAURI, appInfo.channel) === "app") maybeDailyCheck(updateUi, appInfo.version);
   },
   openShortcuts,
   openAbout,
@@ -1445,8 +1444,11 @@ async function main(): Promise<void> {
   if (folderRoot) await openFolder(folderRoot, true);
   await loadAppInfo();
   // No Flatpak a checagem diária não existe: some a linha dela nas Preferências.
-  const source = updateSource(IS_TAURI, appInfo.flatpak);
+  const source = updateSource(IS_TAURI, appInfo.channel);
   $("prefs-auto-update-row").hidden = source === "flatpak";
+  // Na Mac App Store a loja cuida de tudo: sem nenhum controle de atualização.
+  for (const id of ["prefs-updates", "about-update", "prefs-cli"]) $(id).hidden = source === "store";
+  if (source === "store") $("about-privacy").textContent = t("app.privacyStore");
   if (source === "app") {
     maybeDailyCheck(updateUi, appInfo.version);
     window.setInterval(() => maybeDailyCheck(updateUi, appInfo.version), 60 * 60 * 1000);

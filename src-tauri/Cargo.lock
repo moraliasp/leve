@@ -2130,6 +2130,8 @@ dependencies = [
  "gtk",
  "notify",
  "notify-debouncer-mini",
+ "objc2",
+ "objc2-foundation",
  "serde",
  "serde_json",
  "sys-locale",

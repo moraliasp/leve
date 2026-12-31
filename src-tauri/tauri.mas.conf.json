@@ -1,0 +1,8 @@
+{
+  "bundle": {
+    "targets": ["app"],
+    "macOS": {
+      "infoPlist": "macos/Info.mas.plist"
+    }
+  }
+}

@@ -18,7 +18,11 @@ mod accel;
 #[cfg(target_os = "linux")]
 mod accel_gtk;
 mod bench;
-#[cfg(target_os = "macos")]
+#[cfg(feature = "mas")]
+mod bookmarks;
+#[cfg(all(feature = "mas", not(target_os = "macos")))]
+compile_error!("a feature `mas` (Mac App Store) só existe no macOS");
+#[cfg(all(target_os = "macos", not(feature = "mas")))]
 mod cli;
 mod doc;
 mod editor;
@@ -44,8 +48,8 @@ struct AppInfo {
     name: &'static str,
     version: &'static str,
     repo: &'static str,
-    /// Instalado pelo Flatpak: quem atualiza é o `flatpak update`, não o atualizador do app.
-    flatpak: bool,
+    /// Quem atualiza: `app` (o atualizador do app), `flatpak` (`flatpak update`) ou `store` (Mac App Store).
+    channel: &'static str,
 }
 
 /// Dados da tela Sobre (versão e repositório): um lugar só, o do Cargo.toml. Os textos do Sobre
@@ -56,7 +60,13 @@ fn app_info() -> AppInfo {
         name: "Leve",
         version: env!("CARGO_PKG_VERSION"),
         repo: REPO_URL,
-        flatpak: is_flatpak(),
+        channel: if cfg!(feature = "mas") {
+            "store"
+        } else if is_flatpak() {
+            "flatpak"
+        } else {
+            "app"
+        },
     }
 }
 
@@ -115,7 +125,7 @@ struct AppState {
     grants_file: Mutex<Option<PathBuf>>,
     /// `install_cli`: liberação de uso único para o modo administrador, dada só quando uma chamada
     /// sem senha nesta execução devolveu `needs-admin` (o frontend então confirmou com o leitor).
-    #[cfg(target_os = "macos")]
+    #[cfg(all(target_os = "macos", not(feature = "mas")))]
     cli_admin_permit: std::sync::atomic::AtomicBool,
 }
 
@@ -243,6 +253,52 @@ async fn list_folder(state: State<'_, AppState>, root: String) -> Result<FolderL
     })
 }
 
+/// Mac App Store: um `.md` aberto sozinho não dá acesso às imagens ao lado dele. Pergunta, uma vez por
+/// pasta em cada execução, e abre o diálogo de pasta ali; a escolha é a mesma concessão de Abrir pasta….
+#[cfg(feature = "mas")]
+fn ask_folder_access(app: &AppHandle, dir: &Path) {
+    use tauri_plugin_dialog::MessageDialogButtons;
+    static ASKED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+    {
+        let mut asked = ASKED.lock().unwrap();
+        if asked.iter().any(|d| d == dir) {
+            return;
+        }
+        asked.push(dir.to_path_buf());
+    }
+    let (app, dir) = (app.clone(), dir.to_path_buf());
+    std::thread::spawn(move || {
+        let Some(window) = app.get_webview_window("main") else {
+            return;
+        };
+        let s = i18n::s();
+        let ok = app
+            .dialog()
+            .message(s.sandbox_images)
+            .title("Leve")
+            .parent(&window)
+            .buttons(MessageDialogButtons::OkCancelCustom(
+                s.sandbox_choose.to_owned(),
+                s.sandbox_not_now.to_owned(),
+            ))
+            .blocking_show();
+        if !ok {
+            return;
+        }
+        let picked = app
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .set_directory(&dir)
+            .blocking_pick_folder();
+        if let Some(path) = picked.and_then(|p| p.into_path().ok())
+            && grant_folder(&app.state::<AppState>(), &path).is_ok()
+        {
+            menu::on_menu(&app, "reload".into());
+        }
+    });
+}
+
 /// Extensões que podem ser abertas no app padrão a partir de um link do documento.
 /// Qualquer outra (executáveis, scripts, desconhecidas) só é revelada na pasta.
 const OPENABLE_EXT: &[&str] = &[
@@ -366,7 +422,7 @@ async fn open_in_editor(
 /// pelo diálogo do sistema.
 #[tauri::command]
 async fn install_cli(app: AppHandle, admin: bool) -> Result<serde_json::Value, String> {
-    #[cfg(target_os = "macos")]
+    #[cfg(all(target_os = "macos", not(feature = "mas")))]
     {
         let state = app.state::<AppState>();
         cli::take_admin_permit(&state.cli_admin_permit, admin)?;
@@ -377,7 +433,7 @@ async fn install_cli(app: AppHandle, admin: bool) -> Result<serde_json::Value, S
         cli::grant_admin_permit(&state.cli_admin_permit, &out);
         serde_json::to_value(out).map_err(|e| e.to_string())
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(any(not(target_os = "macos"), feature = "mas"))]
     {
         let _ = (app, admin);
         Err(i18n::s().cli_unsupported.to_owned())
@@ -394,7 +450,8 @@ pub fn run() {
                 .build(),
         );
     }
-    #[cfg(desktop)]
+    // Na Mac App Store o LaunchServices já garante uma instância, e o socket em `/tmp` fica fora do sandbox.
+    #[cfg(all(desktop, not(feature = "mas")))]
     {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
             let paths = markdown_args(&argv, Path::new(&cwd));
@@ -408,6 +465,7 @@ pub fn run() {
             }
         }));
     }
+    #[cfg(not(feature = "mas"))]
     if !is_flatpak() {
         builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     }

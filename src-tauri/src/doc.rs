@@ -73,7 +73,15 @@ pub fn too_big(n: u64) -> String {
 /// Lê no máximo `MAX_DOC_BYTES` + 1 (o arquivo pode crescer entre o `metadata` e a leitura).
 fn read_text_file(p: &Path) -> Result<(String, Option<String>), String> {
     use std::io::Read;
-    let f = std::fs::File::open(p).map_err(|e| format!("{}: {e}", p.display()))?;
+    let f = std::fs::File::open(p).map_err(|e| {
+        // Link para um vizinho fora do sandbox: diz o que fazer em vez de "Operation not permitted".
+        #[cfg(feature = "mas")]
+        if e.kind() == std::io::ErrorKind::PermissionDenied {
+            let name = p.file_name().unwrap_or_default().to_string_lossy();
+            return fill(i18n::s().sandbox_link, &[("path", &name)]);
+        }
+        format!("{}: {e}", p.display())
+    })?;
     let len = f.metadata().map(|m| m.len()).unwrap_or(0);
     if len > MAX_DOC_BYTES {
         return Err(too_big(len));

@@ -261,6 +261,7 @@ pub fn build_menu(app: &AppHandle) -> tauri::Result<()> {
     // Sobre e Verificar atualizações são telas do app, iguais nos dois sistemas: no macOS ficam no
     // menu do app, como manda a convenção; nos outros, em Ajuda.
     let about = item("about", s.about)?;
+    #[cfg(not(feature = "mas"))]
     let check_updates = item("check-updates", s.check_updates)?;
     // Preferências é tela do app (`#prefs` em index.html): no macOS fica no menu do app, acima
     // de Serviços, como manda a convenção; no Windows e no Linux, em Editar.
@@ -374,12 +375,14 @@ pub fn build_menu(app: &AppHandle) -> tauri::Result<()> {
 
     #[cfg(target_os = "macos")]
     let builder = {
-        let app_menu = SubmenuBuilder::new(app, "Leve")
-            .item(&about)
-            .item(&check_updates)
-            .separator()
-            .item(&preferences)
-            .item(&item("install-cli", s.install_cli)?)
+        let app_menu = SubmenuBuilder::new(app, "Leve").item(&about);
+        // Na Mac App Store a loja atualiza, e o sandbox não deixa instalar comando fora do app.
+        #[cfg(not(feature = "mas"))]
+        let app_menu = app_menu.item(&check_updates);
+        let app_menu = app_menu.separator().item(&preferences);
+        #[cfg(not(feature = "mas"))]
+        let app_menu = app_menu.item(&item("install-cli", s.install_cli)?);
+        let app_menu = app_menu
             .separator()
             .services_with_text(s.services)
             .separator()

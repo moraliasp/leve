@@ -7,11 +7,13 @@ Visualizador de Markdown em Tauri 2. Frontend vanilla TS em `src/`, Rust em `src
 - [`docs/decisoes.md`](docs/decisoes.md): por que as coisas são como são. Leia antes de mudar algo que está lá; decisão estrutural nova (ou mudada) entra lá no mesmo PR.
 - [`docs/arquitetura.md`](docs/arquitetura.md): mapa do código por área (arquivos, símbolos, chaves `leve.*`, fluxos). Leia a seção da área antes de mexer nela e atualize no mesmo PR.
 - [`docs/publicar-pacotes.md`](docs/publicar-pacotes.md): Homebrew, winget, npm (`npx leve.md`) e Flathub. Publicar é do dono, à mão (o manifesto e o PR do Flathub também: política de IA do Flathub).
+- [`docs/mac-app-store.md`](docs/mac-app-store.md): pacote e envio à Mac App Store. Enviar é do dono.
 - [`docs/assinatura.md`](docs/assinatura.md) e [`docs/seguranca-repo.md`](docs/seguranca-repo.md): antes de tocar em assinatura, chave do atualizador, environment `release` ou ruleset.
 
 ## Comandos e gates
 
 - Gates antes de commitar: `pnpm build` (tsc + vite), `pnpm test` (vitest: funções puras + golden de `docs/exemplo.md`, snapshot em `tests/__snapshots__`), e `cargo check`/`cargo fmt --check`/`cargo test` em `src-tauri`. Mudou o render de propósito: `pnpm test -u` e revisar o diff do snapshot.
+- Variante da Mac App Store (feature `mas`, só macOS, fora do CI): mexeu em `grants.rs`, menu ou atualização, rode também `cargo clippy --all-targets --features mas -- -D warnings` e `cargo test --features mas`. Prova no sandbox: `scripts/build-mas.sh --teste`.
 - Auditoria: `scripts/audit.sh` (`pnpm audit --prod` + `cargo audit`) roda no job `audit` do CI (aviso, fora do ruleset) e do `release.yml` (barra a tag). Exceção só com motivo em `docs/decisoes.md`.
 - Orçamento de tamanho: `pnpm size` depois do `pnpm build` (também no CI) mede `dist/` contra `ORCAMENTO` em `scripts/tamanho.mjs` (total, total gzip, chunk de abertura JS + CSS do `index.html`, maior arquivo). Subir um limite é decisão consciente no mesmo PR, com o motivo no commit/PR; baixou de verdade (ex.: saiu uma dependência), baixe o limite junto.
 - Prova de runtime: `pnpm tauri dev -- -- docs/exemplo.md` (ou o modo navegador, `pnpm exec vite` + `?file=/docs/exemplo.md`, onde `window.leveActions` expõe as ações do menu) e conferir recarga ao salvar, sumário, busca, mermaid.

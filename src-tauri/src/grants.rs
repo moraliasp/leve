@@ -33,6 +33,8 @@ fn persist_grants(file: &Path, granted: &[PathBuf], folders: &[PathBuf]) {
     if let Ok(json) = serde_json::to_string(&list) {
         let _ = std::fs::write(file, json);
     }
+    #[cfg(feature = "mas")]
+    crate::bookmarks::sync(file, granted, folders);
 }
 
 /// Caminhos de `grants.json` na forma de `canonical`: até a 0.5.0 (e no 0.6.0-rc.1) o Windows gravava com `\\\\?\\`,
@@ -83,6 +85,8 @@ fn merge_capped(saved: Vec<PathBuf>, fresh: &mut Vec<PathBuf>, max: usize) -> Ve
 /// Liga a lista em memória ao arquivo em disco: carrega o que estava salvo, mantém o que já
 /// foi concedido nesta execução (por último, como mais recente) e grava o resultado.
 pub fn attach_grants_file(state: &AppState, file: PathBuf) {
+    #[cfg(feature = "mas")]
+    crate::bookmarks::restore(&file);
     let mut g = state.granted.lock().unwrap();
     let mut d = state.folders.lock().unwrap();
     let (files, folders) = load_grant_lists(&file);
@@ -301,6 +305,12 @@ fn win32_keeps(name: &str) -> bool {
         && !numbered("LPT")
 }
 
+/// O App Sandbox deixa ver que o arquivo existe, mas recusa a leitura.
+#[cfg(feature = "mas")]
+fn sandbox_denied(path: &Path) -> bool {
+    std::fs::File::open(path).is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied)
+}
+
 /// Resolve um link relativo a partir da pasta de um documento aberto e concede o alvo;
 /// erro se a pasta não for de documento concedido ou o alvo não existir.
 #[tauri::command]
@@ -374,6 +384,13 @@ pub fn allow_assets(
     rels: Vec<String>,
 ) -> Result<HashMap<String, Option<String>>, String> {
     let d = granted_dir(&state, &dir)?;
+    #[cfg(feature = "mas")]
+    if rels.iter().any(|rel| {
+        relative_only(rel)
+            .is_ok_and(|r| IMAGE_EXT.contains(&ext_lower(r).as_str()) && sandbox_denied(&d.join(r)))
+    }) {
+        crate::ask_folder_access(&app, &d);
+    }
     let scope = app.asset_protocol_scope();
     Ok(rels
         .into_iter()

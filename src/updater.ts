@@ -42,13 +42,13 @@ export function showInOpenDialogs(root: ParentNode, msg: string, isError = false
 
 /**
  * Quem atualiza esta instalação: o próprio app, o Flatpak (`flatpak update`, sem o atualizador do
- * app) ou ninguém (modo navegador). Por quê: docs/decisoes.md, "Flatpak a partir do fonte".
+ * app), a Mac App Store ou ninguém (modo navegador). O canal vem do Rust (`app_info`). Por quê:
+ * docs/decisoes.md, "Flatpak a partir do fonte" e "Mac App Store: a mesma base, com sandbox".
  */
-export type UpdateSource = "app" | "flatpak" | "none";
+export type Channel = "app" | "flatpak" | "store";
 
-export function updateSource(isTauri: boolean, flatpak: boolean): UpdateSource {
-  if (!isTauri) return "none";
-  return flatpak ? "flatpak" : "app";
+export function updateSource(isTauri: boolean, channel: Channel): Channel | "none" {
+  return isTauri ? channel : "none";
 }
 
 /** Hora de procurar de novo? Checagem diária ligada e 24 h desde a última (ou relógio voltou). */

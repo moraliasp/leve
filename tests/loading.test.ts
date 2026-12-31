@@ -10,39 +10,65 @@ describe("LoadGate", () => {
     const g = new LoadGate<object>();
     const a = g.start(A);
     const b = g.start(B);
-    expect(g.wanted(a, B, "/x.md")).toBe(false);
-    expect(g.wanted(b, B, "/x.md")).toBe(true);
+    expect(g.place(a, B, "/x.md")).toBe("drop");
+    expect(g.place(b, B, "/x.md")).toBe("here");
   });
 
   it("dois links seguidos na mesma aba: vale o último, em qualquer ordem de resposta", () => {
     const g = new LoadGate<object>();
     const um = g.start(A);
     const dois = g.start(A);
-    expect(g.wanted(dois, A, null)).toBe(true);
-    expect(g.wanted(um, A, "/dois.md")).toBe(false);
+    expect(g.place(dois, A, null)).toBe("here");
+    expect(g.place(um, A, "/dois.md")).toBe("drop");
   });
 
   it("recarga não cancela um link em voo, e perde para ele", () => {
     const g = new LoadGate<object>();
     const link = g.start(A);
     const recarga = g.start(A, "/velho.md");
-    expect(g.wanted(link, A, "/velho.md")).toBe(true);
-    expect(g.wanted(recarga, A, "/novo.md")).toBe(false);
+    expect(g.place(link, A, "/velho.md")).toBe("here");
+    expect(g.place(recarga, A, "/novo.md")).toBe("drop");
   });
 
   it("navegação começada depois aposenta a recarga", () => {
     const g = new LoadGate<object>();
     const recarga = g.start(A, "/a.md");
     g.start(A);
-    expect(g.wanted(recarga, A, "/a.md")).toBe(false);
+    expect(g.place(recarga, A, "/a.md")).toBe("drop");
   });
 
-  it("aba nova abre sempre, e fechar a última aba descarta a carga em voo", () => {
+  it("aba nova lenta não toma a tela de quem foi pedido depois", () => {
+    const g = new LoadGate<object>();
+    const grande = g.start(null);
+    const pequeno = g.start(null);
+    expect(g.place(pequeno, A, "/a.md")).toBe("new");
+    expect(g.place(grande, B, "/pequeno.md")).toBe("background");
+    const outra = g.start(null);
+    g.start(A);
+    expect(g.place(outra, A, "/a.md")).toBe("background");
+  });
+
+  it("recarga não manda a aba nova para o fundo", () => {
     const g = new LoadGate<object>();
     const nova = g.start(null);
+    g.start(A, "/a.md");
+    expect(g.place(nova, A, "/a.md")).toBe("new");
+  });
+
+  it("tela vazia: dois cliques na mesma aba terminam no último, em qualquer ordem", () => {
+    const g = new LoadGate<object>();
+    const um = g.start(null, null, false);
+    const dois = g.start(null, null, false);
+    expect(g.place(um, null, null)).toBe("new");
+    expect(g.place(dois, A, "/um.md")).toBe("here");
+    expect(g.place(dois, null, null)).toBe("new");
+    expect(g.place(um, A, "/dois.md")).toBe("drop");
+  });
+
+  it("fechar a última aba descarta a carga em voo", () => {
+    const g = new LoadGate<object>();
     const a = g.start(A);
-    expect(g.wanted(nova, A, "/a.md")).toBe(true);
-    expect(g.wanted(a, null, null)).toBe(false);
+    expect(g.place(a, null, null)).toBe("drop");
   });
 
   it("documento trocado no meio dos pós-processos: a marca antiga não vale mais", () => {

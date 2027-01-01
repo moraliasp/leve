@@ -1,151 +1,155 @@
 {
-  "consultado": "2026-10-31",
+  "consultado": "2026-12-31",
   "apps": [
     {
       "nome": "Leve",
       "repo": "moraliasp/leve",
-      "versao": "v0.5.0",
-      "publicado": "2026-10-30",
+      "versao": "v0.6.2",
+      "publicado": "2026-12-31",
       "assets": [
         {
-          "nome": "Leve-0.5.0-1.x86_64.rpm",
-          "bytes": 4388836
+          "nome": "Leve-0.6.2-1.x86_64.rpm",
+          "bytes": 4234435
         },
         {
-          "nome": "Leve_0.5.0_amd64.AppImage",
-          "bytes": 82868728
+          "nome": "Leve_0.6.2_aarch64.dmg",
+          "bytes": 2722917
         },
         {
-          "nome": "Leve_0.5.0_amd64.deb",
-          "bytes": 4382850
+          "nome": "Leve_0.6.2_amd64.AppImage",
+          "bytes": 82745848
         },
         {
-          "nome": "Leve_0.5.0_universal.dmg",
-          "bytes": 6533038
+          "nome": "Leve_0.6.2_amd64.deb",
+          "bytes": 4229112
         },
         {
-          "nome": "Leve_0.5.0_x64-setup.exe",
-          "bytes": 2848086
+          "nome": "Leve_0.6.2_x64-setup.exe",
+          "bytes": 2788842
         },
         {
-          "nome": "Leve_0.5.0_x64_en-US.msi",
-          "bytes": 3424256
+          "nome": "Leve_0.6.2_x64.dmg",
+          "bytes": 2866746
         },
         {
-          "nome": "Leve_0.5.0_x86_64.flatpak",
-          "bytes": 4875584
+          "nome": "Leve_0.6.2_x64_en-US.msi",
+          "bytes": 3317760
+        },
+        {
+          "nome": "Leve_0.6.2_x86_64.flatpak",
+          "bytes": 5101944
         }
       ]
     },
     {
       "nome": "Tinta",
       "repo": "oipoistar/tinta",
-      "versao": "v3.9.6",
-      "publicado": "2026-10-31",
+      "versao": "v4.3.0",
+      "publicado": "2026-12-17",
       "assets": [
         {
           "nome": "tinta.exe",
-          "bytes": 3120640
+          "bytes": 5712896
         }
       ]
     },
     {
       "nome": "MD Reader",
       "repo": "Neilooo/md-reader",
-      "versao": "v0.3.12",
-      "publicado": "2026-10-10",
+      "versao": "v0.3.14",
+      "publicado": "2026-11-10",
       "assets": [
         {
-          "nome": "MD-Reader-0.3.12-windows-x64-portable.exe",
-          "bytes": 6469120
+          "nome": "MD-Reader-0.3.14-windows-x64-portable.exe",
+          "bytes": 6518272
         },
         {
-          "nome": "MD-Reader-0.3.12-windows-x64-setup.msi",
-          "bytes": 4423680
+          "nome": "MD-Reader-0.3.14-windows-x64-setup.msi",
+          "bytes": 4485120
         },
         {
-          "nome": "MD.Reader-0.3.12-1.x86_64.rpm",
-          "bytes": 4777709
+          "nome": "MD.Reader-0.3.14-1.x86_64.rpm",
+          "bytes": 4743574
         },
         {
-          "nome": "MD.Reader_0.3.12_amd64.AppImage",
-          "bytes": 83114488
+          "nome": "MD.Reader_0.3.14_amd64.AppImage",
+          "bytes": 83073528
         },
         {
-          "nome": "MD.Reader_0.3.12_amd64.deb",
-          "bytes": 4776824
+          "nome": "MD.Reader_0.3.14_amd64.deb",
+          "bytes": 4742198
         },
         {
-          "nome": "MD.Reader_0.3.12_universal.dmg",
-          "bytes": 8792434
+          "nome": "MD.Reader_0.3.14_universal.dmg",
+          "bytes": 8460832
         }
       ]
     },
     {
       "nome": "MDHero",
       "repo": "vaibhav-kakde-in/mdhero",
-      "versao": "v0.2.10",
-      "publicado": "2026-09-13",
+      "versao": "v0.2.13",
+      "publicado": "2026-12-25",
       "assets": [
         {
-          "nome": "MDHero-0.2.10-1.x86_64.rpm",
-          "bytes": 8417836
+          "nome": "MDHero-0.2.13-1.x86_64.rpm",
+          "bytes": 8604631
         },
         {
-          "nome": "MDHero_0.2.10_aarch64.dmg",
-          "bytes": 11508920
+          "nome": "MDHero_0.2.13_aarch64.dmg",
+          "bytes": 11601953
         },
         {
-          "nome": "MDHero_0.2.10_amd64.AppImage",
-          "bytes": 85625336
+          "nome": "MDHero_0.2.13_amd64.AppImage",
+          "bytes": 86436344
         },
         {
-          "nome": "MDHero_0.2.10_amd64.deb",
-          "bytes": 8417774
+          "nome": "MDHero_0.2.13_amd64.deb",
+          "bytes": 8602938
         },
         {
-          "nome": "MDHero_0.2.10_x64-setup.exe",
-          "bytes": 5404129
+          "nome": "MDHero_0.2.13_x64-setup.exe",
+          "bytes": 5481871
         },
         {
-          "nome": "MDHero_0.2.10_x64_en-US.msi",
-          "bytes": 6946816
+          "nome": "MDHero_0.2.13_x64_en-US.msi",
+          "bytes": 7036928
         }
       ]
     },
     {
       "nome": "Imark",
       "repo": "migsilva89/imark",
-      "versao": "v0.6.9",
-      "publicado": "2026-10-31",
+      "versao": "v0.10.0",
+      "publicado": "2026-12-29",
       "assets": [
         {
-          "nome": "Imark-0.6.9.dmg",
-          "bytes": 7089518
+          "nome": "Imark-0.10.0.dmg",
+          "bytes": 8970467
         }
       ]
     },
     {
       "nome": "Markdown Reader",
       "repo": "davidhoo/MarkdownReader",
-      "versao": "v2.4.11",
-      "publicado": "2026-10-19",
+      "versao": "v2.4.16",
+      "publicado": "2026-12-30",
       "assets": [
         {
           "nome": "MarkdownReader.dmg",
-          "bytes": 7878992
+          "bytes": 8625825
         }
       ]
     },
     {
       "nome": "Markdown Preview",
       "repo": "pluk-inc/markdown-preview",
-      "versao": "v0.0.70",
-      "publicado": "2026-10-28",
+      "versao": "v0.0.80",
+      "publicado": "2026-12-30",
       "assets": [
         {
           "nome": "Markdown-Preview.dmg",
-          "bytes": 9160468
+          "bytes": 26306821
         }
       ]
     },
@@ -176,32 +180,32 @@
     {
       "nome": "MarkText",
       "repo": "marktext/marktext",
-      "versao": "v0.23.0",
-      "publicado": "2026-10-21",
+      "versao": "v0.24.0",
+      "publicado": "2026-12-01",
       "assets": [
         {
-          "nome": "marktext-linux-0.23.0.AppImage",
-          "bytes": 165020655
+          "nome": "marktext-linux-0.24.0.AppImage",
+          "bytes": 177672554
         },
         {
-          "nome": "marktext-linux-0.23.0.deb",
-          "bytes": 126657272
+          "nome": "marktext-linux-0.24.0.deb",
+          "bytes": 139357244
         },
         {
-          "nome": "marktext-linux-0.23.0.rpm",
-          "bytes": 110981749
+          "nome": "marktext-linux-0.24.0.rpm",
+          "bytes": 122044777
         },
         {
-          "nome": "marktext-mac-arm64-0.23.0.dmg",
-          "bytes": 157789853
+          "nome": "marktext-mac-arm64-0.24.0.dmg",
+          "bytes": 170916488
         },
         {
-          "nome": "marktext-mac-x64-0.23.0.dmg",
-          "bytes": 164727278
+          "nome": "marktext-mac-x64-0.24.0.dmg",
+          "bytes": 177022140
         },
         {
-          "nome": "marktext-win-x64-0.23.0-setup.exe",
-          "bytes": 132435617
+          "nome": "marktext-win-x64-0.24.0-setup.exe",
+          "bytes": 155848059
         }
       ]
     },

@@ -6,7 +6,9 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use notify_debouncer_mini::{DebouncedEvent, new_debouncer, notify::RecursiveMode};
+use notify_debouncer_mini::{
+    DebounceEventResult, DebouncedEventBatch, new_debouncer, notify::RecursiveMode,
+};
 use tauri::{AppHandle, Emitter, State};
 
 use crate::{
@@ -122,6 +124,16 @@ impl ChangeFilter {
     }
 }
 
+/// O lote pode ter mudado o alvo? `Rescan` é o sistema avisando que perdeu eventos, sem dizer de qual
+/// arquivo: conta como mudança, senão um salvamento perdido deixaria a tela velha. Tipo de lote que
+/// ainda não existe (o enum é `non_exhaustive`) cai no mesmo lado: recarregar à toa é barato.
+fn may_touch(batch: &DebouncedEventBatch, target: &Path) -> bool {
+    match batch {
+        DebouncedEventBatch::Events(events) => events.iter().any(|e| e.path == target),
+        _ => true,
+    }
+}
+
 /// Observa a pasta do arquivo (não o arquivo: editores salvam via rename) e emite
 /// `file-changed` quando o alvo muda. A espera depende do tamanho do arquivo no momento
 /// (`debounce_for`); como cada recarga chama `watch_file` de novo, ela acompanha o arquivo
@@ -147,17 +159,14 @@ pub fn watch_file(app: AppHandle, state: State<AppState>, path: String) -> Resul
     let app2 = app.clone();
     // A impressão inicial é a do momento em que o vigia nasce.
     let mut filter = ChangeFilter::new(FILTER_READS, fingerprint(&t2));
-    let mut debouncer = new_debouncer(
-        debounce,
-        move |res: Result<Vec<DebouncedEvent>, notify::Error>| {
-            if let Ok(events) = res
-                && events.iter().any(|e| e.path == t2)
-                && filter.observe(fingerprint(&t2))
-            {
-                let _ = app2.emit("file-changed", emit_path.clone());
-            }
-        },
-    )
+    let mut debouncer = new_debouncer(debounce, move |res: DebounceEventResult| {
+        if let Ok(batch) = res
+            && may_touch(&batch, &t2)
+            && filter.observe(fingerprint(&t2))
+        {
+            let _ = app2.emit("file-changed", emit_path.clone());
+        }
+    })
     .map_err(|e| e.to_string())?;
     debouncer
         .watcher()
@@ -190,6 +199,21 @@ mod tests {
         assert_eq!(ms(5 * 1024 * 1024), 1000);
         assert_eq!(ms(5 * 1024 * 1024 + 1), 2000);
         assert_eq!(ms(20 * 1024 * 1024), 2000);
+    }
+
+    #[test]
+    fn lote_conta_quando_cita_o_alvo_ou_quando_o_sistema_perdeu_eventos() {
+        use notify_debouncer_mini::{DebouncedEvent, DebouncedEventKind};
+        let a = Path::new("/a.md");
+        let lote = |p: &str| {
+            DebouncedEventBatch::Events(vec![DebouncedEvent::new(
+                PathBuf::from(p),
+                DebouncedEventKind::Any,
+            )])
+        };
+        assert!(may_touch(&lote("/a.md"), a));
+        assert!(!may_touch(&lote("/b.md"), a), "vizinho na mesma pasta");
+        assert!(may_touch(&DebouncedEventBatch::Rescan, a));
     }
 
     #[test]

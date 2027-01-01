@@ -43,6 +43,12 @@ Decisão estrutural nova entra aqui, no fim, no mesmo formato.
 - **Decisão:** o plugin `mermaidSemElk` (`vite.config.ts`, mesmo padrão do `katexWoff2Only`) tira o `...elkLayoutLoaders()` de `registerDefaultLayoutLoaders` no arquivo do Mermaid, no build e no pré-empacotamento do dev server (`optimizeDeps.rolldownOptions.plugins`). Sem o registro, `getRegisteredLayoutAlgorithm` do Mermaid devolve dagre (com `log.warn`), e todos os renderizadores passam por ela. Se o padrão não aparecer exatamente uma vez no arquivo que define `elkLayoutLoaders`, o build falha. `dist` antes: 120 arquivos, 5.902.406 bytes, maior chunk o `elk` (1.462 KB); depois: 118 arquivos, 4.438.557 bytes (-1,46 MB, -25%), maior chunk 629 KB (`chunk-NGNAAXSQ`, do Mermaid).
 - **Consequência:** diagramas `flowchart-elk` e com `layout: elk` renderizam com dagre, sem erro. O elkjs continua instalado (dependência do `mermaid`), mas não é distribuído: `scripts/third-party.mjs` o lista em `foraDoBundle` e o NOTICES não traz mais a EPL-2.0. Upgrade do Mermaid que mude o registro derruba o build; reabrir o ELK é decisão nova, aqui, e volta o aviso EPL.
 
+## Mermaid fica na 12
+
+- **Contexto:** o Mermaid 13 é uma reescrita. Comparado com o 12.2 no modo navegador (2027-01-01, 15 diagramas válidos de tipos variados e um inválido), todos desenharam, mas rótulo com HTML passou a mostrar a tag crua (`<span style=...>`) e `$$x^2$$` deixou de virar fórmula. Os dois viraram plugins à parte (`@mermaid-js/plugin-html-labels` e `@mermaid-js/plugin-math`, este com MathJax), e o tema padrão mudou de cores.
+- **Decisão:** ficar na 12.x; o Dependabot ignora a major. Em troca do que se perde, o `dist` cairia cerca de 1 MB (de 4,80 para 3,82 MB, sem os plugins).
+- **Para reabrir:** registrar os plugins, medir o `dist` com eles, refazer a prova de conteúdo remoto (`scrubMermaidSource`, `stripRemoteTree`, `secure`) e rever `mermaidSemElk`, que não encontra o que cortar na 13 e por isso não falha o build.
+
 ## Links locais só abrem tipos conhecidos
 
 - **Contexto:** um link num `.md` pode apontar para um executável ou script. Abrir no app padrão seria executar código com um clique.

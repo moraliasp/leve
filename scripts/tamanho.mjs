@@ -19,7 +19,8 @@ export const ORCAMENTO = {
   totalGzip: 1_590_000, // medido 1.442.173 (gzip nível 9, arquivo a arquivo); em 2026-10-29, 1.478.520
   // JS + CSS de dist/index.html; medido 309.975 / 101.673. A base do documento em tokens (#50) tirou
   // 21.789 bytes (691 em gzip) e o limite caiu o mesmo tanto: medido 288.186 / 100.982.
-  abertura: 298_500, // ordem das cargas (src/loading.ts) no caminho de abrir: medido 296,7 kB
+  // markdown-it 15.0.3 -> 15.2.2 (~2,9 kB) e dompurify 3.5.1 -> 3.5.2 (~2,0 kB), em parte compensados: medido 300,5 kB.
+  abertura: 301_500, // ordem das cargas (src/loading.ts) no caminho de abrir: media 296,7 kB
   // dompurify 3.4.17 -> 3.5.1 (GHSA-hrxw-jjj6-2g2j) pôs ~0,7 kB em gzip na abertura: medido 296.123 / 104.031.
   // A ordem das cargas e o desfazer do histórico (~0,3 kB em gzip) passaram do limite por 0,1 kB: medido 104,6 kB.
   aberturaGzip: 105_500,

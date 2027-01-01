@@ -28,7 +28,7 @@
     "markdown-it-footnote": "^4.2.0",
     "markdown-it-front-matter": "^0.2.4",
     "markdown-it-task-lists": "^2.1.1",
-    "mermaid": "^13.0.0",
+    "mermaid": "^12.4.1",
     "yaml": "^2.9.1"
   },
   "devDependencies": {

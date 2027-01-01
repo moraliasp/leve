@@ -12,6 +12,9 @@ updates:
       # O KaTeX sobe junto com o do mermaid (hoje ^0.18): versão diferente põe duas cópias no build (+259 kB).
       - dependency-name: katex
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      # O Mermaid 13 perde rótulo HTML e fórmula nos diagramas (docs/decisoes.md, "Mermaid fica na 12").
+      - dependency-name: mermaid
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /tests/e2e
     schedule:

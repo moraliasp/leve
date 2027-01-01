@@ -58,7 +58,7 @@ pub struct Strings {
     pub reveal: &'static str,
     pub open_in_editor: &'static str,
     /// Menu do app (macOS): instala o script `leve` (`cli.rs`).
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg_attr(any(not(target_os = "macos"), feature = "mas"), allow(dead_code))]
     pub install_cli: &'static str,
     pub clear_recent: &'static str,
     pub print: &'static str,
@@ -84,6 +84,7 @@ pub struct Strings {
     pub sample: &'static str,
     pub about: &'static str,
     pub preferences: &'static str,
+    #[cfg_attr(feature = "mas", allow(dead_code))]
     pub check_updates: &'static str,
     pub width: &'static str,
     pub width_narrow: &'static str,
@@ -120,6 +121,14 @@ pub struct Strings {
     pub absolute: &'static str,
     /// `{path}`: link relativo sem alvo.
     pub not_found: &'static str,
+    #[cfg(feature = "mas")]
+    pub sandbox_link: &'static str,
+    #[cfg(feature = "mas")]
+    pub sandbox_images: &'static str,
+    #[cfg(feature = "mas")]
+    pub sandbox_choose: &'static str,
+    #[cfg(feature = "mas")]
+    pub sandbox_not_now: &'static str,
     pub binary: &'static str,
     pub not_utf8: &'static str,
     /// `{size}` e `{max}` em MB.
@@ -144,13 +153,13 @@ pub struct Strings {
     /// `{path}`: Abrir no editor só aceita Markdown.
     pub editor_not_markdown: &'static str,
     /// Modo administrador sem a confirmação que o precede.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg_attr(any(not(target_os = "macos"), feature = "mas"), allow(dead_code))]
     pub cli_admin_unconfirmed: &'static str,
     /// `{path}`: o arquivo gravado como administrador não confere com o script.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg_attr(any(not(target_os = "macos"), feature = "mas"), allow(dead_code))]
     pub cli_verify_failed: &'static str,
     /// `{path}`: já existe um `leve` que não é o script do app.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg_attr(any(not(target_os = "macos"), feature = "mas"), allow(dead_code))]
     pub cli_exists: &'static str,
     #[cfg_attr(target_os = "macos", allow(dead_code))]
     pub cli_unsupported: &'static str,
@@ -240,6 +249,14 @@ const PT: Strings = Strings {
     denied: "Caminho não autorizado: {path}. Abra pelo diálogo, pelo Finder/Explorer, arrastando para a janela ou por um link de um documento aberto.",
     absolute: "Caminho absoluto não é permitido a partir de um documento: {path}",
     not_found: "Não encontrado: {path}",
+    #[cfg(feature = "mas")]
+    sandbox_link: "Sem acesso a {path}. Abra a pasta do documento em Arquivo › Abrir pasta… e tente de novo.",
+    #[cfg(feature = "mas")]
+    sandbox_images: "Este documento usa imagens da pasta dele. Para mostrá-las, escolha a pasta: o macOS só libera o que você abre.",
+    #[cfg(feature = "mas")]
+    sandbox_choose: "Escolher pasta…",
+    #[cfg(feature = "mas")]
+    sandbox_not_now: "Agora não",
     binary: "Não parece um arquivo de texto (tem bytes nulos).",
     not_utf8: "O arquivo não está em UTF-8: caracteres ilegíveis aparecem como �.",
     too_big: "Arquivo grande demais para abrir ({size} MB; o limite é {max} MB).",
@@ -333,6 +350,14 @@ const EN: Strings = Strings {
     denied: "Path not authorized: {path}. Open it from the dialog, from Finder/Explorer, by dragging it onto the window, or through a link in an open document.",
     absolute: "A document can't refer to an absolute path: {path}",
     not_found: "Not found: {path}",
+    #[cfg(feature = "mas")]
+    sandbox_link: "No access to {path}. Open the document's folder with File › Open Folder… and try again.",
+    #[cfg(feature = "mas")]
+    sandbox_images: "This document uses images from its folder. To show them, choose the folder: macOS only allows what you open.",
+    #[cfg(feature = "mas")]
+    sandbox_choose: "Choose Folder…",
+    #[cfg(feature = "mas")]
+    sandbox_not_now: "Not Now",
     binary: "This doesn't look like a text file (it has null bytes).",
     not_utf8: "The file isn't UTF-8: unreadable characters show as �.",
     too_big: "File too large to open ({size} MB; the limit is {max} MB).",
@@ -392,6 +417,8 @@ mod tests {
                 s.denied,
                 s.absolute,
                 s.not_found,
+                #[cfg(feature = "mas")]
+                s.sandbox_link,
                 s.export_exists,
                 s.save_exists,
                 s.cli_exists,

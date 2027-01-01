@@ -4,6 +4,24 @@ All notable changes to Leve are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-31
+
+### Changed
+
+- Reading a file, resolving wikilinks and allowing images no longer run on the main thread, so a large, networked or not-yet-downloaded iCloud file does not freeze the window.
+- Closing the last tab releases the document from memory, diagrams of a document you already left stop rendering, and the folder tree is only redrawn when the folder changed.
+
+### Fixed
+
+- Switching tabs or following two links quickly could show one document inside another tab. The last thing you clicked now always wins.
+- Find works on very large documents with hundreds of thousands of matches (it failed on Windows), highlights the right letters after characters such as "İ", and keeps your reading position when the file reloads.
+- Going back to a deleted file no longer leaves Back and Forward out of step with the document on screen.
+- The reading position of a recently used document is no longer dropped before older ones.
+
+### Security
+
+- Updated dependencies with published advisories: DOMPurify (which cleans the document's HTML), serde_json, cookie, url, es-toolkit (via Mermaid) and, on Linux, zbus and zvariant.
+
 ## [0.6.1] - 2026-11-10
 
 ### Changed
@@ -121,7 +139,8 @@ First public release.
 
 - Raw HTML is sanitized (DOMPurify); remote images and resources are blocked until requested; the window never navigates away from the app; documents can only reach files by relative path; file access is granted per file.
 
-[Unreleased]: https://github.com/moraliasp/leve/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/moraliasp/leve/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/moraliasp/leve/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/moraliasp/leve/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/moraliasp/leve/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/moraliasp/leve/compare/v0.4.0...v0.5.0

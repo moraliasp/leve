@@ -325,6 +325,8 @@ export async function renderMermaid(container: HTMLElement, dark: boolean, lib?:
     secure: ["secure", "securityLevel", "startOnLoad", "maxTextSize", "suppressErrorRendering", "maxEdges", "themeCSS", "fontFamily", "altFontFamily"],
   });
   for (const n of nodes) {
+    // Documento trocado no meio da fila: não desenha o que ninguém vai ver.
+    if (!container.contains(n)) continue;
     if (n.dataset.src === undefined) n.dataset.src = n.textContent ?? "";
     const src = scrubMermaidSource(n.dataset.src).src;
     const id = `leve-mermaid-${mermaidSeq++}`;

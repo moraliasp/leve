@@ -33,6 +33,8 @@ fn persist_grants(file: &Path, granted: &[PathBuf], folders: &[PathBuf]) {
     if let Ok(json) = serde_json::to_string(&list) {
         let _ = std::fs::write(file, json);
     }
+    #[cfg(feature = "mas")]
+    crate::bookmarks::sync(file, granted, folders);
 }
 
 /// Caminhos de `grants.json` na forma de `canonical`: até a 0.5.0 (e no 0.6.0-rc.1) o Windows gravava com `\\\\?\\`,
@@ -83,6 +85,8 @@ fn merge_capped(saved: Vec<PathBuf>, fresh: &mut Vec<PathBuf>, max: usize) -> Ve
 /// Liga a lista em memória ao arquivo em disco: carrega o que estava salvo, mantém o que já
 /// foi concedido nesta execução (por último, como mais recente) e grava o resultado.
 pub fn attach_grants_file(state: &AppState, file: PathBuf) {
+    #[cfg(feature = "mas")]
+    crate::bookmarks::restore(&file);
     let mut g = state.granted.lock().unwrap();
     let mut d = state.folders.lock().unwrap();
     let (files, folders) = load_grant_lists(&file);
@@ -95,19 +99,30 @@ pub fn attach_grants_file(state: &AppState, file: PathBuf) {
 /// Concede leitura a um arquivo existente (forma canônica) e persiste. Último concedido vai ao fim.
 pub fn grant(state: &AppState, path: &Path) -> Result<PathBuf, String> {
     let c = canonical(&path.to_string_lossy())?;
+    grant_all(state, std::slice::from_ref(&c));
+    Ok(c)
+}
+
+/// `grant` de vários caminhos já canônicos, com uma gravação só: nota com centenas de wikilinks
+/// regravava `grants.json` a cada um.
+pub fn grant_all(state: &AppState, paths: &[PathBuf]) {
+    if paths.is_empty() {
+        return;
+    }
     let mut g = state.granted.lock().unwrap();
-    g.retain(|p| p != &c);
-    g.push(c.clone());
+    for c in paths {
+        g.retain(|p| p != c);
+        g.push(c.clone());
+    }
     if g.len() > GRANTS_MAX {
         let excess = g.len() - GRANTS_MAX;
         g.drain(..excess);
     }
     save_grants(state, &g, &state.folders.lock().unwrap());
-    Ok(c)
 }
 
 /// Concede uma pasta inteira para listar (forma canônica, tem de ser pasta) e persiste. Só
-/// `pick_folder` chama: o diálogo no Rust é a única origem de concessão de pasta.
+/// `pick_folder` e `ask_folder_access` (Mac App Store) chamam: o diálogo no Rust é a única origem.
 pub fn grant_folder(state: &AppState, path: &Path) -> Result<PathBuf, String> {
     let c = canonical(&path.to_string_lossy())?;
     if !c.is_dir() {
@@ -290,6 +305,12 @@ fn win32_keeps(name: &str) -> bool {
         && !numbered("LPT")
 }
 
+/// O App Sandbox deixa ver que o arquivo existe, mas recusa a leitura.
+#[cfg(feature = "mas")]
+fn sandbox_denied(path: &Path) -> bool {
+    std::fs::File::open(path).is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied)
+}
+
 /// Resolve um link relativo a partir da pasta de um documento aberto e concede o alvo;
 /// erro se a pasta não for de documento concedido ou o alvo não existir.
 #[tauri::command]
@@ -354,7 +375,8 @@ pub async fn paths_exist(
 
 /// Libera no asset protocol, arquivo por arquivo, as imagens que um documento concedido
 /// referencia. Nada de pasta inteira: só o que o `<img>` pede e existe.
-#[tauri::command]
+// `async`: fora da thread principal (docs/decisoes.md, "Uma carga velha não desenha").
+#[tauri::command(async)]
 pub fn allow_assets(
     app: AppHandle,
     state: State<AppState>,
@@ -362,6 +384,13 @@ pub fn allow_assets(
     rels: Vec<String>,
 ) -> Result<HashMap<String, Option<String>>, String> {
     let d = granted_dir(&state, &dir)?;
+    #[cfg(feature = "mas")]
+    if rels.iter().any(|rel| {
+        relative_only(rel)
+            .is_ok_and(|r| IMAGE_EXT.contains(&ext_lower(r).as_str()) && sandbox_denied(&d.join(r)))
+    }) {
+        crate::ask_folder_access(&app, &d);
+    }
     let scope = app.asset_protocol_scope();
     Ok(rels
         .into_iter()
@@ -390,6 +419,25 @@ mod tests {
 
     fn fs_canon(p: &Path) -> PathBuf {
         canonical(&p.to_string_lossy()).unwrap()
+    }
+
+    #[test]
+    fn concede_varios_com_uma_gravacao_e_sem_repetir() {
+        let t = temp("grant-all");
+        let mut docs = Vec::new();
+        for n in ["a.md", "b.md"] {
+            std::fs::write(t.join(n), "# x").unwrap();
+            docs.push(fs_canon(&t.join(n)));
+        }
+        let state = AppState::default();
+        attach_grants_file(&state, t.join("cfg/grants.json"));
+        grant_all(&state, &[docs[0].clone(), docs[1].clone(), docs[0].clone()]);
+        assert_eq!(
+            *state.granted.lock().unwrap(),
+            [docs[1].clone(), docs[0].clone()]
+        );
+        assert_eq!(load_grants(&t.join("cfg/grants.json")).len(), 2);
+        let _ = std::fs::remove_dir_all(&t);
     }
 
     #[test]

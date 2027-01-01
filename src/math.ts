@@ -98,6 +98,8 @@ export async function renderMath(container: HTMLElement): Promise<void> {
   const [{ default: katex }] = await Promise.all([import("katex"), import("katex/dist/katex.min.css")]);
   const errorColor = getComputedStyle(document.documentElement).getPropertyValue("--error").trim() || "#cc0000";
   for (const n of nodes) {
+    // Documento trocado enquanto o KaTeX carregava.
+    if (!container.contains(n)) continue;
     const src = n.textContent ?? "";
     n.dataset.src = src;
     n.dataset.rendered = "1";

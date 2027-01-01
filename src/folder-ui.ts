@@ -252,12 +252,15 @@ export async function mountFolder(root: string, host: FolderHost): Promise<Folde
       if (rel) ul.querySelector<HTMLElement>(`[aria-current="page"]`)?.scrollIntoView({ block: "nearest" });
     },
     async refresh() {
+      const before = JSON.stringify(list);
       try {
         list = await listFolder(root, host.isTauri);
       } catch (e) {
         host.flash(String(e), true);
         return;
       }
+      // Roda a cada foco da janela: pasta igual não redesenha a árvore.
+      if (JSON.stringify(list) === before) return;
       tree = buildTree(list.files);
       render();
     },

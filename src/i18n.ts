@@ -18,6 +18,8 @@ const pt = {
   "app.tagline": "Visualizador leve de Markdown.",
   "app.privacy":
     "Lê Markdown local e a área de transferência só quando você pede. Sem telemetria. A rede só é usada nos links que você abre, nas imagens remotas que você pedir e para procurar atualizações, quando você pede ou liga a checagem diária.",
+  "app.privacyStore":
+    "Lê Markdown local e a área de transferência só quando você pede. Sem telemetria. A rede só é usada nos links que você abre e nas imagens remotas que você pedir.",
   "app.license": "Código sob a licença MIT. Nome, logo e marca Moralia não fazem parte da licença.",
   "app.credits": "Ícones de interface: Lucide (lucide.dev), licença ISC.",
 
@@ -310,6 +312,8 @@ const en: Dict = {
   "app.tagline": "A lightweight Markdown viewer.",
   "app.privacy":
     "Reads local Markdown, and the clipboard only when you ask. No telemetry. The network is used only for links you open, remote images you ask for, and update checks, when you ask or turn on the daily check.",
+  "app.privacyStore":
+    "Reads local Markdown, and the clipboard only when you ask. No telemetry. The network is used only for links you open and remote images you ask for.",
   "app.license": "Code under the MIT license. The Leve name, logo and the Moralia brand are not part of the license.",
   "app.credits": "Interface icons: Lucide (lucide.dev), ISC license.",
 

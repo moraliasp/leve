@@ -1,6 +1,6 @@
 [package]
 name = "leve"
-version = "0.6.1"
+version = "0.6.2"
 description = "A lightweight Markdown viewer"
 authors = ["Moralia"]
 license = "MIT"
@@ -48,6 +48,16 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_Input_Ke
 # Atalho com Shift sobre pontuação no GTK (`accel_gtk.rs`): a mesma versão que o Tauri já traz, sem crate novo no grafo.
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
+
+# Só na variante da Mac App Store (feature `mas`): security-scoped bookmarks (`bookmarks.rs`). As mesmas
+# versões que o Tauri já traz.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = { version = "0.6", optional = true, default-features = false }
+objc2-foundation = { version = "0.3", optional = true, default-features = false, features = ["std", "NSArray", "NSData", "NSDictionary", "NSError", "NSString", "NSURL"] }
+
+[features]
+# Mac App Store: sem atualizador nem comando no terminal, com bookmarks do App Sandbox. Só macOS.
+mas = ["dep:objc2", "dep:objc2-foundation"]
 
 [profile.release]
 codegen-units = 1

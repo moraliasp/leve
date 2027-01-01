@@ -46,10 +46,12 @@ export function updateActive(items: TocItem[], scroller: HTMLElement): void {
     if (it.el.offsetTop <= top) active = it;
     else break;
   }
-  for (const it of items) {
-    it.link.classList.toggle("active", it === active);
-    if (it === active) it.link.setAttribute("aria-current", "location");
-    else it.link.removeAttribute("aria-current");
-  }
+  // Roda a cada quadro de rolagem: só mexe no sumário quando o título atual muda.
+  if (active.link.classList.contains("active")) return;
+  const prev = active.link.closest("ul")?.querySelector("a.active");
+  prev?.classList.remove("active");
+  prev?.removeAttribute("aria-current");
+  active.link.classList.add("active");
+  active.link.setAttribute("aria-current", "location");
   active.link.scrollIntoView({ block: "nearest" });
 }

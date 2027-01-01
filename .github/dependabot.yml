@@ -29,6 +29,13 @@ updates:
     groups:
       cargo:
         patterns: ["*"]
+    ignore:
+      # Têm de ser a versão que o Tauri traz: o `accel.rs` troca tipos do `windows` com o `webview2-com`, e o CI não
+      # compila Windows, então a diferença só apareceria na release. Sobem à mão, junto com o Tauri.
+      - dependency-name: windows
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: webview2-com
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
